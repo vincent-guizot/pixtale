@@ -16,7 +16,7 @@ import { LikeButton } from './LikeButton';
 import { usePostModalStore } from '@/stores/postModalStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useDeletePost } from '@/hooks/usePosts';
-import { getInitials } from '@/lib/utils';
+import { getInitials, getImageUrl } from '@/lib/utils';
 
 export function PostCard({ post }) {
   const openPost = usePostModalStore((s) => s.openPost);
@@ -51,7 +51,7 @@ export function PostCard({ post }) {
       <div className="flex items-center justify-between px-4 py-3">
         <Link href={`/users/${post.User?.username}`} className="flex items-center gap-3 hover:opacity-85 transition-opacity">
           <Avatar className="h-10 w-10">
-            <AvatarImage src={undefined} alt={post.User?.username} />
+            <AvatarImage src={getImageUrl(post.User?.Profile?.avatarUrl)} alt={post.User?.username} />
             <AvatarFallback>{post.User ? getInitials(post.User.username) : '?'}</AvatarFallback>
           </Avatar>
           <div>
@@ -84,7 +84,7 @@ export function PostCard({ post }) {
         onClick={() => openPost(post.id)}
       >
         <img
-          src={post.imageUrl}
+          src={getImageUrl(post.imageUrl)}
           alt={post.caption}
           className="w-full object-cover max-h-[500px] transition-transform duration-300 group-hover:scale-[1.01]"
           loading="lazy"

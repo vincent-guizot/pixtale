@@ -3,6 +3,7 @@
 import { Play } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { usePostModalStore } from '@/stores/postModalStore';
+import { getImageUrl } from '@/lib/utils';
 
 export function PostGridItem({ post }) {
   const openPost = usePostModalStore((s) => s.openPost);
@@ -18,7 +19,7 @@ export function PostGridItem({ post }) {
     >
       {post.imageUrl ? (
         <img
-          src={post.imageUrl}
+          src={getImageUrl(post.imageUrl)}
           alt={post.caption ?? 'Post'}
           className="h-full w-full object-cover transition-transform group-hover:scale-105"
         />

@@ -23,7 +23,7 @@ export default function HomePage() {
   const toggleFollowMutation = useToggleFollow();
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="w-full">
       {/* Tab Switcher: For You vs Following */}
       <div className="mb-4 flex border-b border-gray-200">
         <button

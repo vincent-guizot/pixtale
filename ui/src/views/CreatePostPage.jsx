@@ -12,10 +12,9 @@ import { useCategories } from '@/hooks/useCategories';
 import { useAuthStore } from '@/stores/authStore';
 import { uploadApi } from '@/api/upload.api';
 import { getApiErrorMessage } from '@/api/axios';
-import { API_BASE_URL } from '@/lib/constants';
+import { getImageUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -37,6 +36,7 @@ export default function CreatePostPage() {
 
   const [imagePreview, setImagePreview] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const {
     register,
@@ -74,36 +74,78 @@ export default function CreatePostPage() {
         imageUrl: existingPost.imageUrl ?? '',
         categoryId: existingPost.categoryId,
       });
-      setImagePreview(existingPost.imageUrl ?? '');
+      setImagePreview(getImageUrl(existingPost.imageUrl ?? ''));
     }
   }, [isEditMode, existingPost, reset]);
 
   useEffect(() => {
-    setImagePreview(imageUrl ?? '');
+    if (imageUrl) {
+      setImagePreview(getImageUrl(imageUrl));
+    }
   }, [imageUrl]);
 
-  const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
+  const processFile = async (file) => {
     if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Hanya file gambar (JPG, PNG, WebP, GIF) yang diperbolehkan');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Ukuran file maksimal 5MB');
+      return;
+    }
 
     setIsUploading(true);
     try {
       const data = await uploadApi.uploadImage(file);
-      const fullUrl = data.fileUrl.startsWith('http') ? data.fileUrl : `${API_BASE_URL}${data.fileUrl}`;
-      setValue('imageUrl', fullUrl, { shouldValidate: true });
-      setImagePreview(fullUrl);
+      // data.fileUrl: e.g. "/files/1729780000-12345.jpg"
+      setValue('imageUrl', data.fileUrl, { shouldValidate: true });
+      setImagePreview(getImageUrl(data.fileUrl));
       toast.success('Foto berhasil diunggah!');
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {
       setIsUploading(false);
-      e.target.value = '';
+    }
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      await processFile(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      await processFile(file);
     }
   };
 
   const isSubmitting = createPost.isPending || updatePost.isPending;
 
   const onSubmit = handleSubmit((values) => {
+    if (!values.imageUrl && !imagePreview) {
+      toast.error('Silakan unggah foto terlebih dahulu');
+      return;
+    }
+
     const payload = {
       caption: values.caption || undefined,
       imageUrl: values.imageUrl || undefined,
@@ -119,8 +161,8 @@ export default function CreatePostPage() {
 
   if (isEditMode && postLoading) {
     return (
-      <div className="mx-auto max-w-xl space-y-4">
-        <Skeleton className="h-10 w-64 mx-auto" />
+      <div className="w-full space-y-4">
+        <Skeleton className="h-10 w-48 mx-auto" />
         <Skeleton className="aspect-video w-full" />
       </div>
     );
@@ -131,15 +173,15 @@ export default function CreatePostPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
-      <div className="text-center mb-8">
-        <h1 className="text-2xl font-bold text-[var(--color-navy)]">{isEditMode ? 'Edit post' : 'Create new post'}</h1>
-        <p className="text-sm text-gray-400 mt-1">Share your moments with the world 🧡</p>
+    <div className="w-full">
+      <div className="text-center mb-5">
+        <h1 className="text-xl font-bold text-[var(--color-navy)]">{isEditMode ? 'Edit post' : 'Create new post'}</h1>
+        <p className="text-xs text-gray-400 mt-1">Bagikan momen foto terbaikmu bersama PixTale ✨</p>
       </div>
 
-      <form onSubmit={onSubmit} className="rounded-2xl border border-gray-200 bg-white p-6 space-y-6">
+      <form onSubmit={onSubmit} className="rounded-2xl border border-gray-200 bg-white p-4 space-y-4">
         <div className="space-y-3">
-          <Label>Foto / Gambar</Label>
+          <Label className="font-semibold text-[var(--color-navy)]">Foto / Gambar Post</Label>
 
           {/* Hidden file input untuk Multer upload */}
           <input
@@ -151,61 +193,66 @@ export default function CreatePostPage() {
           />
 
           {imagePreview ? (
-            <div className="relative overflow-hidden rounded-xl border border-gray-200">
+            <div className="relative overflow-hidden rounded-xl border border-gray-200 group bg-black/5">
               <img
                 src={imagePreview}
                 alt="Preview"
-                className="aspect-video w-full object-cover"
+                className="aspect-video w-full object-contain bg-black"
                 onError={() => setImagePreview('')}
               />
-              <button
-                type="button"
-                onClick={() => {
-                  setImagePreview('');
-                  setValue('imageUrl', '');
-                }}
-                className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-gray-600 hover:bg-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                >
+                  <Upload className="h-4 w-4 mr-1.5" /> Ganti Foto
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    setImagePreview('');
+                    setValue('imageUrl', '');
+                  }}
+                >
+                  <X className="h-4 w-4 mr-1.5" /> Hapus
+                </Button>
+              </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center aspect-video w-full rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center text-gray-400 gap-3">
-              <ImageIcon className="h-10 w-10 text-gray-300" />
-              <div>
-                <p className="text-sm font-medium text-gray-600">Unggah foto atau masukkan URL</p>
-                <p className="text-xs text-gray-400 mt-0.5">JPG, PNG, WebP, atau GIF (Maks. 5MB)</p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
-                className="mt-1"
-              >
+            <div
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`flex flex-col items-center justify-center aspect-video w-full rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-colors ${
+                isDragging
+                  ? 'border-[var(--color-orange)] bg-orange-50/50'
+                  : 'border-gray-300 bg-gray-50/60 hover:bg-gray-100/60'
+              }`}
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm mb-3">
                 {isUploading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Mengunggah...
-                  </>
+                  <Loader2 className="h-6 w-6 animate-spin text-[var(--color-orange)]" />
                 ) : (
-                  <>
-                    <Upload className="h-4 w-4" /> Pilih Foto dari Perangkat
-                  </>
+                  <ImageIcon className="h-6 w-6 text-[var(--color-orange)]" />
                 )}
-              </Button>
+              </div>
+              <p className="text-sm font-semibold text-[var(--color-navy)]">
+                {isUploading ? 'Sedang mengunggah foto...' : 'Klik atau drag & drop foto ke sini'}
+              </p>
+              <p className="text-xs text-gray-400 mt-1">Mendukung format JPG, PNG, WebP, atau GIF (Maks. 5MB)</p>
             </div>
           )}
-
-          <div className="space-y-1">
-            <span className="text-xs text-gray-400">Atau gunakan URL gambar langsung:</span>
-            <Input placeholder="https://example.com/photo.jpg" {...register('imageUrl')} />
-          </div>
           {errors.imageUrl && <p className="text-xs text-red-500">{errors.imageUrl.message}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="caption">Write a caption</Label>
+          <Label htmlFor="caption" className="font-semibold text-[var(--color-navy)]">Tulis Caption</Label>
           <Textarea id="caption" rows={4} placeholder="Morning view never gets old ✨" {...register('caption')} />
           <div className="flex justify-between items-center">
             {errors.caption ? (
@@ -220,7 +267,7 @@ export default function CreatePostPage() {
         </div>
 
         <div className="space-y-2">
-          <Label>Choose a category</Label>
+          <Label className="font-semibold text-[var(--color-navy)]">Pilih Kategori</Label>
           {categoriesLoading ? (
             <Skeleton className="h-11 w-full" />
           ) : (
@@ -230,7 +277,7 @@ export default function CreatePostPage() {
               render={({ field }) => (
                 <Select value={field.value ? String(field.value) : undefined} onValueChange={(v) => field.onChange(Number(v))}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Pilih kategori" />
+                    <SelectValue placeholder="Pilih kategori post" />
                   </SelectTrigger>
                   <SelectContent>
                     {categories?.map((cat) => (
@@ -247,8 +294,15 @@ export default function CreatePostPage() {
         </div>
 
         <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || isUploading}>
-          <SendHorizonal className="h-4 w-4" />
-          {isSubmitting ? 'Sharing...' : isEditMode ? 'Save changes' : 'Share'}
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin mr-2" /> Menyimpan...
+            </>
+          ) : (
+            <>
+              <SendHorizonal className="h-4 w-4 mr-2" /> {isEditMode ? 'Simpan Perubahan' : 'Bagikan Postingan'}
+            </>
+          )}
         </Button>
       </form>
     </div>

@@ -1,5 +1,6 @@
 import './globals.css';
 import { Providers } from './providers';
+import { MobileFrame } from '@/components/layout/MobileFrame';
 
 export const metadata = {
   title: 'PixTale - Visual Social Platform',
@@ -16,7 +17,9 @@ export default function RootLayout({ children }) {
         <link rel="icon" href="/favicon.svg" />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          <MobileFrame>{children}</MobileFrame>
+        </Providers>
       </body>
     </html>
   );

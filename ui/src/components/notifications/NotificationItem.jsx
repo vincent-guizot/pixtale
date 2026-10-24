@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { usePostModalStore } from '@/stores/postModalStore';
-import { getInitials, timeAgo, cn } from '@/lib/utils';
+import { getInitials, timeAgo, cn, getImageUrl } from '@/lib/utils';
 
 export function NotificationItem({ notification, onRead }) {
   const router = useRouter();
@@ -59,7 +59,7 @@ export function NotificationItem({ notification, onRead }) {
       <div className="relative shrink-0">
         <Link href={username ? `/users/${username}` : '#'} onClick={handleClickUser}>
           <Avatar className="h-11 w-11">
-            <AvatarImage src={undefined} alt={username} />
+            <AvatarImage src={getImageUrl(notification.actor?.Profile?.avatarUrl)} alt={username} />
             <AvatarFallback>{username ? getInitials(username) : '?'}</AvatarFallback>
           </Avatar>
         </Link>
@@ -95,7 +95,7 @@ export function NotificationItem({ notification, onRead }) {
 
       {notification.post?.imageUrl && !isFollow && (
         <img
-          src={notification.post.imageUrl}
+          src={getImageUrl(notification.post.imageUrl)}
           alt="Post thumbnail"
           className="h-11 w-11 rounded-lg object-cover shrink-0 border border-gray-100"
         />
