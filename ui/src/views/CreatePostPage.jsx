@@ -161,8 +161,8 @@ export default function CreatePostPage() {
 
   if (isEditMode && postLoading) {
     return (
-      <div className="w-full space-y-4">
-        <Skeleton className="h-10 w-48 mx-auto" />
+      <div className="mx-auto max-w-xl space-y-4">
+        <Skeleton className="h-10 w-64 mx-auto" />
         <Skeleton className="aspect-video w-full" />
       </div>
     );
@@ -173,13 +173,13 @@ export default function CreatePostPage() {
   }
 
   return (
-    <div className="w-full">
-      <div className="text-center mb-5">
-        <h1 className="text-xl font-bold text-[var(--color-navy)]">{isEditMode ? 'Edit post' : 'Create new post'}</h1>
-        <p className="text-xs text-gray-400 mt-1">Bagikan momen foto terbaikmu bersama PixTale ✨</p>
+    <div className="mx-auto max-w-xl">
+      <div className="text-center mb-8">
+        <h1 className="text-2xl font-bold text-[var(--color-navy)]">{isEditMode ? 'Edit post' : 'Create new post'}</h1>
+        <p className="text-sm text-gray-400 mt-1">Bagikan momen foto terbaikmu bersama PixTale ✨</p>
       </div>
 
-      <form onSubmit={onSubmit} className="rounded-2xl border border-gray-200 bg-white p-4 space-y-4">
+      <form onSubmit={onSubmit} className="rounded-2xl border border-gray-200 bg-white p-6 space-y-6">
         <div className="space-y-3">
           <Label className="font-semibold text-[var(--color-navy)]">Foto / Gambar Post</Label>
 

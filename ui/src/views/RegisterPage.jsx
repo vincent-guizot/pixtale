@@ -21,60 +21,41 @@ export default function RegisterPage() {
   const onSubmit = handleSubmit((values) => registerUser.mutate(values));
 
   return (
-    <div className="h-full w-full flex flex-col justify-between p-6 bg-white overflow-y-auto scrollbar-hide">
-      <div className="pt-6 pb-2 text-center">
-        <div className="flex justify-center mb-3">
+    <div className="min-h-screen flex items-center justify-center bg-[var(--color-navy)] px-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl">
+        <div className="flex justify-center mb-6">
           <Logo size="lg" />
         </div>
-        <h1 className="text-xl font-bold text-[var(--color-navy)]">Create your account</h1>
-        <p className="text-xs text-gray-400 mt-1">Share your moments with the world 🧡</p>
-      </div>
+        <h1 className="text-xl font-bold text-center text-[var(--color-navy)]">Create your account</h1>
+        <p className="text-sm text-center text-gray-400 mt-1 mb-6">Share your moments with the world 🧡</p>
 
-      <div className="w-full my-auto py-2">
-        <form onSubmit={onSubmit} className="space-y-3.5">
+        <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="username" className="text-xs font-semibold text-gray-600">Username</Label>
-            <Input
-              id="username"
-              placeholder="johndoe"
-              className="h-11 rounded-xl"
-              {...register('username')}
-            />
+            <Label htmlFor="username">Username</Label>
+            <Input id="username" placeholder="johndoe" {...register('username')} />
             {errors.username && <p className="text-xs text-red-500">{errors.username.message}</p>}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-xs font-semibold text-gray-600">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="you@example.com"
-              className="h-11 rounded-xl"
-              {...register('email')}
-            />
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" placeholder="you@example.com" {...register('email')} />
             {errors.email && <p className="text-xs text-red-500">{errors.email.message}</p>}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="password" className="text-xs font-semibold text-gray-600">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              placeholder="Minimal 6 karakter"
-              className="h-11 rounded-xl"
-              {...register('password')}
-            />
+            <Label htmlFor="password">Password</Label>
+            <Input id="password" type="password" placeholder="Minimal 6 karakter" {...register('password')} />
             {errors.password && <p className="text-xs text-red-500">{errors.password.message}</p>}
           </div>
-          <Button type="submit" className="w-full h-11 rounded-xl font-semibold mt-2" disabled={registerUser.isPending}>
+          <Button type="submit" className="w-full" disabled={registerUser.isPending}>
             {registerUser.isPending ? 'Creating account...' : 'Register'}
           </Button>
         </form>
-      </div>
 
-      <div className="pb-6 text-center text-xs text-gray-500">
-        Udah punya akun?{' '}
-        <Link href="/login" className="font-semibold text-[var(--color-orange)] hover:underline">
-          Login
-        </Link>
+        <p className="mt-6 text-center text-sm text-gray-500">
+          Udah punya akun?{' '}
+          <Link href="/login" className="font-semibold text-[var(--color-orange)] hover:underline">
+            Login
+          </Link>
+        </p>
       </div>
     </div>
   );

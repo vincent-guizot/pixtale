@@ -46,13 +46,11 @@ export default function UserProfilePage() {
 
   if (isProfileLoading) {
     return (
-      <div className="w-full space-y-4 pt-2">
-        <div className="flex items-center gap-4 px-2">
-          <Skeleton className="h-20 w-20 rounded-full shrink-0" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-4 w-48" />
-          </div>
+      <div className="mx-auto max-w-3xl flex gap-8">
+        <Skeleton className="h-32 w-32 rounded-full shrink-0" />
+        <div className="flex-1 space-y-3">
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-4 w-64" />
         </div>
       </div>
     );
@@ -60,12 +58,12 @@ export default function UserProfilePage() {
 
   if (isError || !userProfile) {
     return (
-      <div className="w-full text-center py-16 space-y-4 px-4">
-        <p className="text-lg font-bold text-[var(--color-navy)]">Pengguna tidak ditemukan</p>
-        <p className="text-xs text-gray-500">
+      <div className="mx-auto max-w-xl text-center py-16 space-y-4">
+        <p className="text-xl font-bold text-[var(--color-navy)]">Pengguna tidak ditemukan</p>
+        <p className="text-sm text-gray-500">
           Akun dengan username "@{username}" mungkin telah dihapus atau belum pernah dibuat.
         </p>
-        <Button asChild variant="outline" size="sm" className="rounded-xl">
+        <Button asChild variant="outline">
           <Link href="/">
             <ArrowLeft className="h-4 w-4 mr-2" /> Kembali ke Home
           </Link>
@@ -77,111 +75,108 @@ export default function UserProfilePage() {
   const profileData = userProfile.Profile || {};
 
   return (
-    <div className="w-full">
-      {/* Back button & title bar */}
-      <div className="flex items-center gap-2 mb-3 px-1">
-        <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-full">
-          <Link href="/">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <span className="font-bold text-sm text-[var(--color-navy)] truncate">
-          @{userProfile.username}
-        </span>
-      </div>
-
-      {/* Mobile Profile Header */}
-      <div className="flex items-center gap-4 px-1">
-        <div className="rounded-full p-0.5 bg-gradient-to-tr from-[var(--color-orange)] to-pink-500 shrink-0">
-          <Avatar className="h-20 w-20 border-2 border-white">
+    <div className="mx-auto max-w-3xl">
+      <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 sm:gap-10">
+        <div className="rounded-full p-1 bg-gradient-to-tr from-[var(--color-orange)] to-pink-400 shrink-0">
+          <Avatar className="h-28 w-28 border-4 border-white">
             <AvatarImage
               src={profileData.avatarUrl ? getImageUrl(profileData.avatarUrl) : undefined}
               alt={userProfile.username}
             />
-            <AvatarFallback className="text-xl font-bold bg-orange-50 text-[var(--color-orange)]">
+            <AvatarFallback className="text-3xl">
               {getInitials(userProfile.username)}
             </AvatarFallback>
           </Avatar>
         </div>
 
-        {/* Stats Row */}
-        <div className="flex-1 flex items-center justify-around text-center">
-          <div>
-            <p className="font-bold text-[var(--color-navy)] text-base">{userPosts.length}</p>
-            <p className="text-[11px] text-gray-400">Posts</p>
+        <div className="flex-1 text-center sm:text-left">
+          <div className="flex flex-col sm:flex-row items-center gap-3">
+            <h1 className="text-xl font-bold text-[var(--color-navy)]">
+              @{userProfile.username}
+            </h1>
+
+            <div className="flex items-center gap-2">
+              {isOwnProfile ? (
+                <EditProfileDialog profile={profileData} />
+              ) : (
+                <Button
+                  onClick={handleToggleFollow}
+                  disabled={toggleFollowMutation.isPending}
+                  size="sm"
+                  variant={isFollowing ? 'outline' : 'default'}
+                  className="transition-colors"
+                >
+                  {isFollowing ? (
+                    <>
+                      <UserCheck className="h-4 w-4 mr-1.5" /> Following
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="h-4 w-4 mr-1.5" /> Follow
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setModalType('followers')}
-            className="cursor-pointer hover:opacity-75 transition-opacity"
-          >
-            <p className="font-bold text-[var(--color-navy)] text-base">
-              {userProfile.followersCount || 0}
-            </p>
-            <p className="text-[11px] text-gray-400">Followers</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => setModalType('following')}
-            className="cursor-pointer hover:opacity-75 transition-opacity"
-          >
-            <p className="font-bold text-[var(--color-navy)] text-base">
-              {userProfile.followingCount || 0}
-            </p>
-            <p className="text-[11px] text-gray-400">Following</p>
-          </button>
+
+          <div className="flex justify-center sm:justify-start gap-6 mt-4 text-sm">
+            <span>
+              <span className="font-bold text-[var(--color-navy)]">{userPosts.length}</span>{' '}
+              <span className="text-gray-400">posts</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setModalType('followers')}
+              className="cursor-pointer hover:underline text-left"
+            >
+              <span className="font-bold text-[var(--color-navy)]">
+                {userProfile?.followersCount || 0}
+              </span>{' '}
+              <span className="text-gray-400">followers</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setModalType('following')}
+              className="cursor-pointer hover:underline text-left"
+            >
+              <span className="font-bold text-[var(--color-navy)]">
+                {userProfile?.followingCount || 0}
+              </span>{' '}
+              <span className="text-gray-400">following</span>
+            </button>
+          </div>
+
+          <div className="mt-4 text-sm text-[var(--color-navy)] space-y-0.5">
+            {profileData.fullName && (
+              <p className="font-semibold">{profileData.fullName}</p>
+            )}
+            {profileData.bio && (
+              <p className="text-gray-500 whitespace-pre-line">{profileData.bio}</p>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Bio Section */}
-      <div className="mt-3 px-1 text-sm text-[var(--color-navy)]">
-        <h1 className="font-bold text-base leading-tight">@{userProfile.username}</h1>
-        {profileData.fullName && (
-          <p className="font-medium text-xs text-gray-600 mt-0.5">{profileData.fullName}</p>
-        )}
-        {profileData.bio && (
-          <p className="text-xs text-gray-700 mt-1 whitespace-pre-line">{profileData.bio}</p>
-        )}
-      </div>
+      <div className="mt-8 border-t border-gray-200 pt-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-4">
+          Posts
+        </p>
 
-      {/* Action Row */}
-      <div className="mt-3.5 px-1">
-        {isOwnProfile ? (
-          <EditProfileDialog profile={profileData} />
-        ) : (
-          <Button
-            onClick={handleToggleFollow}
-            disabled={toggleFollowMutation.isPending}
-            variant={isFollowing ? 'secondary' : 'default'}
-            className="w-full h-9 rounded-xl text-xs font-semibold"
-          >
-            {isFollowing ? (
-              <>
-                <UserCheck className="h-3.5 w-3.5 mr-1.5" /> Following
-              </>
-            ) : (
-              <>
-                <UserPlus className="h-3.5 w-3.5 mr-1.5" /> Follow
-              </>
-            )}
-          </Button>
-        )}
-      </div>
-
-      {/* Posts Section */}
-      <div className="mt-5 border-t border-gray-100 pt-3">
         {isPostsLoading ? (
-          <div className="grid grid-cols-3 gap-1">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="aspect-square w-full rounded-none" />
+          <div className="grid grid-cols-3 gap-2">
+            {[1, 2, 3, 4, 5, 6].map((itemNumber) => (
+              <Skeleton key={itemNumber} className="aspect-square w-full" />
             ))}
           </div>
         ) : userPosts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 py-12 text-center text-xs text-gray-400">
-            Belum ada postingan dari pengguna ini.
+          <div className="rounded-2xl border border-dashed border-gray-300 py-16 text-center text-gray-400">
+            Pengguna ini belum membagikan postingan apa pun.
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-3 gap-2">
             {userPosts.map((post) => (
               <PostGridItem key={post.id} post={post} />
             ))}
@@ -189,18 +184,16 @@ export default function UserProfilePage() {
         )}
       </div>
 
-      {userId && (
-        <FollowListModal
-          open={Boolean(modalType)}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) {
-              setModalType(null);
-            }
-          }}
-          userId={userId}
-          type={modalType || 'followers'}
-        />
-      )}
+      <FollowListModal
+        open={Boolean(modalType)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            setModalType(null);
+          }
+        }}
+        userId={userProfile.id}
+        type={modalType || 'followers'}
+      />
     </div>
   );
 }

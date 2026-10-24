@@ -79,11 +79,11 @@ export function EditProfileDialog({ profile }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="w-full h-9 rounded-xl text-xs font-semibold">
-          Edit Profil
+        <Button variant="outline" size="sm">
+          Edit Profile
         </Button>
       </DialogTrigger>
-      <DialogContent className="w-[calc(100%-1.5rem)] max-w-[390px] rounded-3xl p-5 max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Edit Profil</DialogTitle>
         </DialogHeader>

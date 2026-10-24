@@ -3,7 +3,6 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Logo } from '@/components/layout/Logo';
 import { PageTransition } from '@/components/layout/PageTransition';
-import { MobileFrame } from '@/components/layout/MobileFrame';
 import { PostGridItem } from '@/components/posts/PostGridItem';
 import { usePostModalStore } from '@/stores/postModalStore';
 
@@ -73,19 +72,6 @@ describe('UI Components', () => {
       renderWithProviders(<PostGridItem post={mockPostWithoutImage} />);
       expect(screen.getByText('Text only post')).toBeInTheDocument();
       expect(screen.getByText('0 likes')).toBeInTheDocument();
-    });
-  });
-
-  describe('MobileFrame', () => {
-    it('renders children inside mobile frame with status bar indicators', () => {
-      renderWithProviders(
-        <MobileFrame>
-          <div data-testid="mobile-app-content">Mobile App View</div>
-        </MobileFrame>
-      );
-      expect(screen.getByTestId('mobile-app-content')).toBeInTheDocument();
-      expect(screen.getByText('Mobile App View')).toBeInTheDocument();
-      expect(screen.getByText('PixTale Mobile Experience')).toBeInTheDocument();
     });
   });
 });
