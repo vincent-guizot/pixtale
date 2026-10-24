@@ -39,4 +39,33 @@ const upload = multer({
   },
 });
 
+/**
+ * Middleware fleksibel: Menangani file upload dari multipart/form-data
+ * secara otomatis jika ada file, atau langsung lanjut (next) jika request berupa JSON.
+ */
+const handleFileUpload = (fieldName = 'image') => {
+  return (req, res, next) => {
+    const contentType = req.headers['content-type'] || '';
+    if (!contentType.includes('multipart/form-data')) {
+      return next();
+    }
+
+    upload.any()(req, res, (err) => {
+      if (err) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return next(new AppError('File size exceeds the 5MB limit', 400));
+        }
+        return next(err);
+      }
+
+      if (req.files && req.files.length > 0) {
+        req.file = req.files.find((f) => f.fieldname === fieldName) || req.files[0];
+      }
+
+      next();
+    });
+  };
+};
+
 module.exports = upload;
+module.exports.handleFileUpload = handleFileUpload;

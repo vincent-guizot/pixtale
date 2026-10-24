@@ -34,3 +34,23 @@ export function timeAgo(dateString) {
 export function getInitials(name) {
   return (name || '').trim().charAt(0).toUpperCase();
 }
+
+/**
+ * Mengubah path relatif (misal `/files/xxx.jpg`) menjadi URL absolut yang valid
+ * mengarah ke backend API (default: http://localhost:5000).
+ */
+export function getImageUrl(pathOrUrl) {
+  if (!pathOrUrl) return '';
+  if (
+    pathOrUrl.startsWith('http://') ||
+    pathOrUrl.startsWith('https://') ||
+    pathOrUrl.startsWith('data:') ||
+    pathOrUrl.startsWith('blob:')
+  ) {
+    return pathOrUrl;
+  }
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000';
+  const cleanBase = baseUrl.replace(/\/$/, '');
+  const cleanPath = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+  return `${cleanBase}${cleanPath}`;
+}

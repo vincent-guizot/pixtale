@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cn, timeAgo, getInitials } from '@/lib/utils';
+import { cn, timeAgo, getInitials, getImageUrl } from '@/lib/utils';
 
 describe('Utility Functions', () => {
   describe('cn (Tailwind class merger)', () => {
@@ -42,6 +42,25 @@ describe('Utility Functions', () => {
     it('should format days correctly', () => {
       const threeDaysAgo = new Date(Date.now() - 3 * 86400 * 1000).toISOString();
       expect(timeAgo(threeDaysAgo)).toBe('3d');
+    });
+  });
+
+  describe('getImageUrl', () => {
+    it('should leave external http/https urls unchanged', () => {
+      expect(getImageUrl('https://example.com/photo.jpg')).toBe('https://example.com/photo.jpg');
+      expect(getImageUrl('http://example.com/photo.png')).toBe('http://example.com/photo.png');
+    });
+
+    it('should prefix relative files paths with API_BASE_URL', () => {
+      const resolved = getImageUrl('/files/sample-123.jpg');
+      expect(resolved).toContain('/files/sample-123.jpg');
+      expect(resolved.startsWith('http')).toBe(true);
+    });
+
+    it('should return empty string for empty input', () => {
+      expect(getImageUrl('')).toBe('');
+      expect(getImageUrl(null)).toBe('');
+      expect(getImageUrl(undefined)).toBe('');
     });
   });
 });

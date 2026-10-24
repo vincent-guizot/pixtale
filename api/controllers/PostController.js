@@ -33,7 +33,12 @@ class PostController {
 
   create = async (req, res, next) => {
     try {
-      const { caption, imageUrl, categoryId } = req.body;
+      let { caption, imageUrl, categoryId } = req.body;
+
+      // Ambil file yang diupload langsung via multipart form data jika ada
+      if (req.file) {
+        imageUrl = `/files/${req.file.filename}`;
+      }
 
       if (!categoryId) {
         return ApiResponse.error(res, {
@@ -43,7 +48,7 @@ class PostController {
         });
       }
 
-      const post = await postService.create(req.user, { caption, imageUrl, categoryId });
+      const post = await postService.create(req.user, { caption, imageUrl, categoryId: Number(categoryId) });
       return ApiResponse.success(res, {
         message: 'Post created successfully',
         data: post,
@@ -56,7 +61,19 @@ class PostController {
 
   update = async (req, res, next) => {
     try {
-      const post = await postService.update(req.params.id, req.user, req.body);
+      let { caption, imageUrl, categoryId } = req.body;
+
+      // Ambil file baru yang diupload jika ada
+      if (req.file) {
+        imageUrl = `/files/${req.file.filename}`;
+      }
+
+      const post = await postService.update(req.params.id, req.user, {
+        caption,
+        imageUrl,
+        categoryId: categoryId ? Number(categoryId) : undefined,
+      });
+
       return ApiResponse.success(res, { message: 'Post updated successfully', data: post });
     } catch (err) {
       next(err);
@@ -66,7 +83,7 @@ class PostController {
   delete = async (req, res, next) => {
     try {
       await postService.delete(req.params.id, req.user);
-      return ApiResponse.success(res, { message: 'Post deleted successfully', data: {} });
+      return ApiResponse.success(res, { message: 'Post deleted successfully' });
     } catch (err) {
       next(err);
     }

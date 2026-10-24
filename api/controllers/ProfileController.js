@@ -13,7 +13,13 @@ class ProfileController {
 
   updateMyProfile = async (req, res, next) => {
     try {
-      const { fullName, bio, avatarUrl } = req.body;
+      let { fullName, bio, avatarUrl } = req.body;
+
+      // Ambil file avatar yang diupload langsung jika ada
+      if (req.file) {
+        avatarUrl = `/files/${req.file.filename}`;
+      }
+
       const profile = await profileService.updateOwnProfile(req.user, { fullName, bio, avatarUrl });
       return ApiResponse.success(res, { message: 'Profile updated successfully', data: profile });
     } catch (err) {
