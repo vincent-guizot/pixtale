@@ -13,6 +13,8 @@ module.exports = (sequelize, DataTypes) => {
         otherKey: 'postId',
         as: 'likedPosts',
       });
+      // Post yang disimpan (bookmark) oleh user ini
+      User.hasMany(models.Bookmark, { foreignKey: 'userId', onDelete: 'CASCADE' });
       // Notifikasi yang DITERIMA user ini (mis. post-nya di-like/comment orang lain)
       User.hasMany(models.Notification, {
         as: 'notifications',
