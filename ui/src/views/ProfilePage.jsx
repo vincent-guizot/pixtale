@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Settings } from 'lucide-react';
+import { Bookmark, Grid3x3, Settings } from 'lucide-react';
 import { useMyProfile } from '@/hooks/useProfile';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { usePosts } from '@/hooks/usePosts';
+import { useMyBookmarks } from '@/hooks/useBookmarks';
 import { useAuthStore } from '@/stores/authStore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EditProfileDialog } from '@/components/profile/EditProfileDialog';
 import { FollowListModal } from '@/components/profile/FollowListModal';
 import { PostGridItem } from '@/components/posts/PostGridItem';
@@ -19,11 +21,20 @@ export default function ProfilePage() {
   const { data: userProfile } = useUserProfile(user?.username);
 
   const [modalType, setModalType] = useState(null);
+  const [activeTab, setActiveTab] = useState('posts');
 
   const { data: myPosts = [], isLoading: postsLoading } = usePosts(
     user ? { userId: user.id } : undefined,
     { enabled: Boolean(user?.id) }
   );
+
+  // Data "Tersimpan" baru diambil saat tab-nya pertama kali dibuka
+  const {
+    data: savedPosts = [],
+    isLoading: savedLoading,
+    isError: savedError,
+    refetch: refetchSaved,
+  } = useMyBookmarks({ enabled: activeTab === 'saved' });
 
   if (profileLoading || !profile) {
     return (
@@ -99,27 +110,78 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <div className="mt-8 border-t border-gray-200 pt-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-4">Posts</p>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8">
+        <TabsList className="justify-center gap-0">
+          <TabsTrigger value="posts" className="flex flex-1 items-center justify-center gap-1.5 rounded-t-md pt-1 outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-orange)]/30">
+            <Grid3x3 className="h-4 w-4" aria-hidden="true" />
+            Postingan
+          </TabsTrigger>
+          <TabsTrigger value="saved" className="flex flex-1 items-center justify-center gap-1.5 rounded-t-md pt-1 outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-orange)]/30">
+            <Bookmark className="h-4 w-4" aria-hidden="true" />
+            Tersimpan
+          </TabsTrigger>
+        </TabsList>
 
-        {postsLoading ? (
-          <div className="grid grid-cols-3 gap-2">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="aspect-square w-full" />
-            ))}
-          </div>
-        ) : myPosts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 py-16 text-center text-gray-400">
-            Kamu belum membuat postingan.
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-2">
-            {myPosts.map((post) => (
-              <PostGridItem key={post.id} post={post} />
-            ))}
-          </div>
-        )}
-      </div>
+        <TabsContent value="posts">
+          {postsLoading ? (
+            <div className="grid grid-cols-3 gap-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="aspect-square w-full" />
+              ))}
+            </div>
+          ) : myPosts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-gray-300 py-16 text-center text-gray-400">
+              Kamu belum membuat postingan.
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              {myPosts.map((post) => (
+                <PostGridItem key={post.id} post={post} />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="saved">
+          {savedLoading ? (
+            <div className="grid grid-cols-3 gap-1" aria-label="Memuat postingan tersimpan">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="aspect-square w-full" />
+              ))}
+            </div>
+          ) : savedError ? (
+            <div className="rounded-2xl border border-dashed border-gray-300 px-6 py-12 text-center">
+              <p className="text-sm text-gray-500">Gagal memuat postingan tersimpan.</p>
+              <button
+                type="button"
+                onClick={() => refetchSaved()}
+                className="mt-3 text-sm font-semibold text-[var(--color-orange)] hover:underline cursor-pointer"
+              >
+                Coba lagi
+              </button>
+            </div>
+          ) : savedPosts.length === 0 ? (
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-gray-300 px-6 py-14 text-center">
+              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[var(--color-navy)]/20">
+                <Bookmark className="h-6 w-6 text-[var(--color-navy)]/60" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-semibold text-[var(--color-navy)]">
+                Belum ada postingan yang disimpan
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-gray-400">
+                Ketuk ikon bookmark pada postingan mana pun untuk menyimpannya di sini. Hanya kamu
+                yang bisa melihat postingan tersimpan.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-1">
+              {savedPosts.map((post) => (
+                <PostGridItem key={post.id} post={post} />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
 
       {user && (
         <FollowListModal
