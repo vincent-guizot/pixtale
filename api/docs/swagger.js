@@ -84,6 +84,16 @@ const swaggerSpec = {
             example: 2,
             description: "Total like, selalu ada di list & detail",
           },
+          isLiked: {
+            type: "boolean",
+            example: false,
+            description: "true jika user login sudah me-like post ini (false untuk guest)",
+          },
+          isBookmarked: {
+            type: "boolean",
+            example: false,
+            description: "true jika user login sudah menyimpan post ini (false untuk guest)",
+          },
           User: {
             type: "object",
             properties: {
@@ -180,6 +190,7 @@ const swaggerSpec = {
     { name: "Likes", description: "Like / unlike post" },
     { name: "Profile", description: "Profile milik user yang login" },
     { name: "Notifications", description: "Notifikasi like & comment" },
+    { name: "Bookmarks", description: "Simpan / batal simpan post (Saved Posts)" },
   ],
   paths: {
     // ===================== AUTH =====================
@@ -986,6 +997,99 @@ const swaggerSpec = {
     },
 
     // ===================== NOTIFICATIONS =====================
+    // ===================== BOOKMARKS =====================
+    "/posts/{id}/bookmark": {
+      post: {
+        tags: ["Bookmarks"],
+        summary: "Toggle bookmark post (simpan / batal simpan)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        responses: {
+          200: {
+            description: "Status bookmark terbaru",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "object",
+                          properties: {
+                            isBookmarked: { type: "boolean", example: true },
+                            message: { type: "string", example: "Post saved to bookmarks" },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          400: {
+            description: "ID post tidak valid",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          },
+          401: {
+            description: "Token tidak valid",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          },
+          404: {
+            description: "Post tidak ditemukan",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          },
+        },
+      },
+    },
+    "/users/me/bookmarks": {
+      get: {
+        tags: ["Bookmarks"],
+        summary: "Daftar post yang disimpan user login (terbaru di-bookmark lebih dulu)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: "List post tersimpan",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "array",
+                          items: {
+                            allOf: [
+                              { $ref: "#/components/schemas/Post" },
+                              {
+                                type: "object",
+                                properties: {
+                                  bookmarkedAt: { type: "string", format: "date-time" },
+                                },
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          401: {
+            description: "Token tidak valid",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          },
+        },
+      },
+    },
     "/notifications": {
       get: {
         tags: ["Notifications"],

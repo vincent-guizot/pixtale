@@ -418,3 +418,128 @@ describe('CategoryService & CommentService Validation Tests', () => {
     }
   });
 });
+
+describe('BookmarkService Tests', () => {
+  const bookmarkService = require('../services/BookmarkService');
+  const { Bookmark, Post } = require('../models');
+
+  // Helper: ganti method model sementara, lalu kembalikan setelah test selesai
+  async function withStubs(stubs, fn) {
+    const originals = stubs.map(([model, key]) => [model, key, model[key]]);
+    stubs.forEach(([model, key, impl]) => {
+      model[key] = impl;
+    });
+    try {
+      await fn();
+    } finally {
+      originals.forEach(([model, key, original]) => {
+        model[key] = original;
+      });
+    }
+  }
+
+  it('should throw AppError 400 for invalid post IDs', async () => {
+    for (const badId of ['abc', '12abc', '-1', '0', '', undefined]) {
+      await assert.rejects(
+        () => bookmarkService.toggleBookmark({ id: 1 }, badId),
+        (err) => {
+          assert.equal(err.statusCode, 400);
+          assert.equal(err.message, 'Invalid post ID provided');
+          return true;
+        }
+      );
+    }
+  });
+
+  it('should throw AppError 404 when the post does not exist', async () => {
+    await withStubs([[Post, 'findByPk', async () => null]], async () => {
+      await assert.rejects(
+        () => bookmarkService.toggleBookmark({ id: 1 }, '999'),
+        (err) => {
+          assert.equal(err.statusCode, 404);
+          assert.equal(err.message, 'Post not found');
+          return true;
+        }
+      );
+    });
+  });
+
+  it('should create a bookmark when the post is not bookmarked yet', async () => {
+    let created = null;
+    await withStubs(
+      [
+        [Post, 'findByPk', async () => ({ id: 5 })],
+        [Bookmark, 'destroy', async () => 0],
+        [Bookmark, 'create', async (values) => { created = values; return values; }],
+      ],
+      async () => {
+        const result = await bookmarkService.toggleBookmark({ id: 7 }, '5');
+        assert.equal(result.isBookmarked, true);
+        assert.deepEqual(created, { userId: 7, postId: 5 });
+      }
+    );
+  });
+
+  it('should remove the bookmark when the post is already bookmarked', async () => {
+    let createCalled = false;
+    await withStubs(
+      [
+        [Post, 'findByPk', async () => ({ id: 5 })],
+        [Bookmark, 'destroy', async () => 1],
+        [Bookmark, 'create', async () => { createCalled = true; }],
+      ],
+      async () => {
+        const result = await bookmarkService.toggleBookmark({ id: 7 }, 5);
+        assert.equal(result.isBookmarked, false);
+        assert.equal(createCalled, false);
+      }
+    );
+  });
+
+  it('should treat a concurrent duplicate insert as bookmarked instead of failing', async () => {
+    await withStubs(
+      [
+        [Post, 'findByPk', async () => ({ id: 5 })],
+        [Bookmark, 'destroy', async () => 0],
+        [
+          Bookmark,
+          'create',
+          async () => {
+            const err = new Error('duplicate');
+            err.name = 'SequelizeUniqueConstraintError';
+            throw err;
+          },
+        ],
+      ],
+      async () => {
+        const result = await bookmarkService.toggleBookmark({ id: 7 }, 5);
+        assert.equal(result.isBookmarked, true);
+      }
+    );
+  });
+
+  it('should map bookmarks into post objects with isBookmarked & bookmarkedAt', async () => {
+    const bookmarkedAt = new Date('2026-11-28T10:00:00Z');
+    await withStubs(
+      [
+        [
+          Bookmark,
+          'findAll',
+          async () => [
+            {
+              createdAt: bookmarkedAt,
+              Post: { toJSON: () => ({ id: 3, caption: 'Hello', isLiked: false, likesCount: 2 }) },
+            },
+          ],
+        ],
+      ],
+      async () => {
+        const posts = await bookmarkService.getMyBookmarks({ id: 7 });
+        assert.equal(posts.length, 1);
+        assert.equal(posts[0].id, 3);
+        assert.equal(posts[0].isBookmarked, true);
+        assert.equal(posts[0].bookmarkedAt, bookmarkedAt);
+      }
+    );
+  });
+});
