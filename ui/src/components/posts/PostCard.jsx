@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { LikeButton } from './LikeButton';
+import { BookmarkButton } from './BookmarkButton';
 import { usePostModalStore } from '@/stores/postModalStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useDeletePost } from '@/hooks/usePosts';
@@ -111,6 +112,7 @@ export function PostCard({ post }) {
             >
               <Send className="h-6 w-6" />
             </motion.button>
+            <BookmarkButton postId={post.id} isBookmarked={post.isBookmarked} />
           </div>
 
           {post.Category && (

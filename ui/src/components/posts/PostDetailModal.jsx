@@ -9,6 +9,7 @@ import { usePost } from '@/hooks/usePosts';
 import { useCreateComment, useDeleteComment } from '@/hooks/useComments';
 import { useAuthStore } from '@/stores/authStore';
 import { LikeButton } from './LikeButton';
+import { BookmarkButton } from './BookmarkButton';
 import { CommentItem } from './CommentItem';
 import { CommentForm } from './CommentForm';
 import { getInitials, timeAgo, getImageUrl } from '@/lib/utils';
@@ -65,6 +66,7 @@ export function PostDetailModal() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
                     <LikeButton postId={post.id} initialLiked={isLiked} />
+                    <BookmarkButton postId={post.id} isBookmarked={post.isBookmarked} />
                   </div>
                   <span className="text-xs text-gray-400">{timeAgo(post.createdAt)} ago</span>
                 </div>
