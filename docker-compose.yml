@@ -1,0 +1,60 @@
+name: app-web-pixtale
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pixtale
+    ports:
+      - "1000:5432"
+    volumes:
+      - pixtale_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pixtale"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  api:
+    build:
+      context: ./api
+    ports:
+      - "3520:5000"
+    environment:
+      PORT: 5000
+      NODE_ENV: development
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: pixtale
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/pixtale
+      JWT_SECRET: pixtale-super-secret-local-jwt-token-2026
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: ./ui
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3520
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:3520
+    ports:
+      - "5020:3000"
+    environment:
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: http://localhost:3520
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3520
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pixtale_db_data:
+
