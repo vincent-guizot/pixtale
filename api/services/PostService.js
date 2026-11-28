@@ -2,28 +2,11 @@ const { Op } = require('sequelize');
 const db = require('../models');
 const { Post, User, Category, Comment } = db;
 const AppError = require('../utils/AppError');
-
-// Subquery COUNT(*) ke tabel Likes, di-attach sebagai kolom virtual "likesCount"
-const likesCountAttribute = [
-  db.sequelize.literal(
-    '(SELECT COUNT(*)::int FROM "Likes" WHERE "Likes"."postId" = "Post"."id")',
-  ),
-  'likesCount',
-];
-
-// Subquery EXISTS ke tabel Likes untuk mengecek apakah user yang sedang login sudah me-like post ini
-const getIsLikedAttribute = (userId) => {
-  if (!userId) {
-    return [db.sequelize.literal('false'), 'isLiked'];
-  }
-  const cleanId = parseInt(userId, 10);
-  return [
-    db.sequelize.literal(
-      `(SELECT EXISTS (SELECT 1 FROM "Likes" WHERE "Likes"."postId" = "Post"."id" AND "Likes"."userId" = ${cleanId}))`
-    ),
-    'isLiked',
-  ];
-};
+const {
+  likesCountAttribute,
+  getIsLikedAttribute,
+  getIsBookmarkedAttribute,
+} = require('../utils/postAttributes');
 
 class PostService {
   async findAll({ categoryId, userId, search, page, limit, currentUserId, feed } = {}) {
@@ -52,7 +35,11 @@ class PostService {
     }
 
     const attributes = {
-      include: [likesCountAttribute, getIsLikedAttribute(currentUserId)],
+      include: [
+        likesCountAttribute,
+        getIsLikedAttribute(currentUserId),
+        getIsBookmarkedAttribute(currentUserId),
+      ],
     };
 
     const include = [
@@ -100,7 +87,11 @@ class PostService {
   async findById(id, currentUserId = null) {
     const post = await this._getPostOr404(id, {
       attributes: {
-        include: [likesCountAttribute, getIsLikedAttribute(currentUserId)],
+        include: [
+          likesCountAttribute,
+          getIsLikedAttribute(currentUserId),
+          getIsBookmarkedAttribute(currentUserId),
+        ],
       },
       include: [
         { model: User, attributes: ['id', 'username'] },
