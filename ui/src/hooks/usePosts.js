@@ -54,6 +54,7 @@ export function useDeletePost() {
     onSuccess: () => {
       toast.success('Post berhasil dihapus');
       queryClient.invalidateQueries({ queryKey: POSTS_KEY });
+      queryClient.invalidateQueries({ queryKey: ['bookmarks'] });
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
