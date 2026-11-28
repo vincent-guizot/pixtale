@@ -9,10 +9,12 @@ const profileRoutes = require('./profile.routes');
 const notificationRoutes = require('./notification.routes');
 const uploadRoutes = require('./upload.routes');
 const userRoutes = require('./user.routes');
+const bookmarkRoutes = require('./bookmark.routes');
 
 const router = Router();
 
 router.use('/', authRoutes); // /register, /login
+router.use('/', bookmarkRoutes); // /posts/:id/bookmark, /users/me/bookmarks
 router.use('/posts', postRoutes);
 router.use('/categories', categoryRoutes);
 router.use('/comments', commentRoutes);
