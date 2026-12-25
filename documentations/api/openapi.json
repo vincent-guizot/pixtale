@@ -180,6 +180,19 @@
             "type": "string",
             "example": "user"
           },
+          "isSuspended": {
+            "type": "boolean",
+            "example": false
+          },
+          "suspendedUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "suspensionReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -232,6 +245,23 @@
           }
         }
       },
+      "PostMedia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "imageUrl": {
+            "type": "string",
+            "example": "/files/photo-1.jpg"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "example": 0
+          }
+        }
+      },
       "Post": {
         "type": "object",
         "properties": {
@@ -241,11 +271,18 @@
           },
           "caption": {
             "type": "string",
-            "example": "Liburan ke Bali 🏝️"
+            "example": "Liburan ke Bali 🏝️ #travel @dina"
           },
           "imageUrl": {
             "type": "string",
             "example": "https://example.com/image.jpg"
+          },
+          "media": {
+            "type": "array",
+            "description": "Daftar media carousel (maks 5 foto, terurut berdasarkan sortOrder)",
+            "items": {
+              "$ref": "#/components/schemas/PostMedia"
+            }
           },
           "userId": {
             "type": "integer",
@@ -343,6 +380,11 @@
             "type": "integer",
             "example": 1
           },
+          "parentId": {
+            "type": "integer",
+            "nullable": true,
+            "example": null
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -375,6 +417,11 @@
             "type": "integer",
             "example": 1
           },
+          "parentId": {
+            "type": "integer",
+            "nullable": true,
+            "example": null
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -396,7 +443,10 @@
             "type": "string",
             "enum": [
               "like",
-              "comment"
+              "comment",
+              "follow",
+              "reply",
+              "mention"
             ],
             "example": "like"
           },
@@ -540,6 +590,19 @@
             "type": "string",
             "example": "user"
           },
+          "isSuspended": {
+            "type": "boolean",
+            "example": false
+          },
+          "suspendedUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "suspensionReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -595,6 +658,75 @@
           }
         }
       },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "reporterId": {
+            "type": "integer",
+            "example": 4
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "post",
+              "comment",
+              "story",
+              "user"
+            ],
+            "example": "post"
+          },
+          "targetId": {
+            "type": "integer",
+            "example": 10
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "inappropriate",
+              "harassment",
+              "copyright",
+              "other"
+            ],
+            "example": "spam"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Tautan promosi berulang"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved",
+              "dismissed"
+            ],
+            "example": "open"
+          },
+          "resolvedBy": {
+            "type": "integer",
+            "nullable": true
+          },
+          "resolutionNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AdminOverview": {
         "type": "object",
         "properties": {
@@ -612,6 +744,10 @@
               "memberUsersCount": {
                 "type": "integer",
                 "example": 4
+              },
+              "suspendedUsersCount": {
+                "type": "integer",
+                "example": 0
               },
               "totalPosts": {
                 "type": "integer",
@@ -640,6 +776,10 @@
               "totalCategories": {
                 "type": "integer",
                 "example": 4
+              },
+              "openReportsCount": {
+                "type": "integer",
+                "example": 2
               }
             }
           },
@@ -702,7 +842,11 @@
     },
     {
       "name": "Notifications",
-      "description": "Notifikasi like & comment"
+      "description": "Notifikasi like, comment, follow, reply, & mention"
+    },
+    {
+      "name": "Reports",
+      "description": "Pelaporan konten/akun dari Member ke antrean moderasi Admin"
     },
     {
       "name": "Upload",
@@ -4121,6 +4265,539 @@
           },
           "404": {
             "description": "Komentar tidak ditemukan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports": {
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Kirim laporan konten atau akun (post, comment, story, user)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "targetType",
+                  "targetId",
+                  "reason"
+                ],
+                "properties": {
+                  "targetType": {
+                    "type": "string",
+                    "enum": [
+                      "post",
+                      "comment",
+                      "story",
+                      "user"
+                    ]
+                  },
+                  "targetId": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "spam",
+                      "inappropriate",
+                      "harassment",
+                      "copyright",
+                      "other"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Laporan berhasil dikirim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/Report"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Input tidak valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target laporan tidak ditemukan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Laporan terbuka sudah ada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{id}/suspend": {
+      "patch": {
+        "tags": [
+          "Admin CMS"
+        ],
+        "summary": "Tangguhkan / suspend akun pengguna (sementara atau permanen) (Admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "durationDays": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "Durasi suspend dalam hari (1/7/30) atau null untuk permanen",
+                    "example": 7
+                  },
+                  "reason": {
+                    "type": "string",
+                    "example": "Pelanggaran pedoman komunitas (spam)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User berhasil ditangguhkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/User"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tidak valid / anti-self-suspend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Khusus admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User tidak ditemukan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{id}/unsuspend": {
+      "patch": {
+        "tags": [
+          "Admin CMS"
+        ],
+        "summary": "Aktifkan kembali akun pengguna yang ditangguhkan (Admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Akun berhasil diaktifkan kembali",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/User"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Khusus admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User tidak ditemukan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reports": {
+      "get": {
+        "tags": [
+          "Admin CMS"
+        ],
+        "summary": "Daftar antrean laporan konten & akun untuk moderasi (Admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "resolved",
+                "dismissed",
+                "all"
+              ],
+              "default": "open"
+            }
+          },
+          {
+            "name": "targetType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "post",
+                "comment",
+                "story",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar laporan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Report"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Khusus admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reports/{id}": {
+      "patch": {
+        "tags": [
+          "Admin CMS"
+        ],
+        "summary": "Tindak lanjuti laporan (dismiss, resolve, delete_target, atau suspend_user) (Admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "dismiss",
+                      "resolve",
+                      "delete_target",
+                      "suspend_user"
+                    ]
+                  },
+                  "resolutionNote": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "durationDays": {
+                    "type": "integer",
+                    "nullable": true,
+                    "example": 7
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Laporan berhasil diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/Report"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Aksi tidak valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Khusus admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Laporan tidak ditemukan",
             "content": {
               "application/json": {
                 "schema": {
