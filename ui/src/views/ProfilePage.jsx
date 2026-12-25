@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bookmark, Grid3x3, Settings } from 'lucide-react';
+import { Bookmark, Grid3x3 } from 'lucide-react';
 import { useMyProfile } from '@/hooks/useProfile';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { usePosts } from '@/hooks/usePosts';
@@ -38,79 +38,86 @@ export default function ProfilePage() {
 
   if (profileLoading || !profile) {
     return (
-      <div className="mx-auto max-w-3xl flex gap-8">
-        <Skeleton className="h-32 w-32 rounded-full shrink-0" />
-        <div className="flex-1 space-y-3">
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-4 w-64" />
+      <div className="w-full space-y-4">
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-18 w-18 rounded-full shrink-0" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-4 w-48" />
+          </div>
         </div>
+        <Skeleton className="h-8 w-full rounded-xl" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 sm:gap-10">
-        <div className="rounded-full p-1 bg-gradient-to-tr from-[var(--color-orange)] to-pink-400 shrink-0">
-          <Avatar className="h-28 w-28 border-4 border-white">
-            <AvatarImage
-              src={profile.avatarUrl ? getImageUrl(profile.avatarUrl) : undefined}
-              alt={profile.User?.username}
-            />
-            <AvatarFallback className="text-3xl">
-              {profile.User ? getInitials(profile.User.username) : '?'}
-            </AvatarFallback>
-          </Avatar>
-        </div>
-
-        <div className="flex-1 text-center sm:text-left">
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <h1 className="text-xl font-bold text-[var(--color-navy)]">{profile.User?.username}</h1>
-            <div className="flex items-center gap-2">
-              <EditProfileDialog profile={profile} />
-              <button className="rounded-full border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 cursor-pointer">
-                <Settings className="h-4 w-4" />
-              </button>
-            </div>
+    <div className="w-full">
+      {/* Mobile Profile Header */}
+      <div className="mb-4">
+        <div className="flex items-center gap-4">
+          {/* Avatar with gradient border */}
+          <div className="rounded-full p-0.5 bg-gradient-to-tr from-[var(--color-orange)] to-pink-500 shrink-0">
+            <Avatar className="h-18 w-18 border-2 border-white">
+              <AvatarImage
+                src={profile.avatarUrl ? getImageUrl(profile.avatarUrl) : undefined}
+                alt={profile.User?.username}
+              />
+              <AvatarFallback className="text-xl bg-orange-50 text-[var(--color-orange)] font-bold">
+                {profile.User ? getInitials(profile.User.username) : '?'}
+              </AvatarFallback>
+            </Avatar>
           </div>
 
-          <div className="flex justify-center sm:justify-start gap-6 mt-4 text-sm">
-            <span>
-              <span className="font-bold text-[var(--color-navy)]">{myPosts.length}</span>{' '}
-              <span className="text-gray-400">posts</span>
-            </span>
+          {/* Stats: Posts | Followers | Following */}
+          <div className="flex-1 flex justify-around text-center">
+            <div>
+              <p className="text-base font-bold text-[var(--color-navy)]">{myPosts.length}</p>
+              <p className="text-[11px] text-gray-400">Posts</p>
+            </div>
 
             <button
               type="button"
               onClick={() => setModalType('followers')}
-              className="cursor-pointer hover:underline text-left"
+              className="cursor-pointer hover:opacity-80 transition-opacity"
             >
-              <span className="font-bold text-[var(--color-navy)]">
+              <p className="text-base font-bold text-[var(--color-navy)]">
                 {userProfile?.followersCount || 0}
-              </span>{' '}
-              <span className="text-gray-400">followers</span>
+              </p>
+              <p className="text-[11px] text-gray-400">Followers</p>
             </button>
 
             <button
               type="button"
               onClick={() => setModalType('following')}
-              className="cursor-pointer hover:underline text-left"
+              className="cursor-pointer hover:opacity-80 transition-opacity"
             >
-              <span className="font-bold text-[var(--color-navy)]">
+              <p className="text-base font-bold text-[var(--color-navy)]">
                 {userProfile?.followingCount || 0}
-              </span>{' '}
-              <span className="text-gray-400">following</span>
+              </p>
+              <p className="text-[11px] text-gray-400">Following</p>
             </button>
           </div>
+        </div>
 
-          <div className="mt-4 text-sm text-[var(--color-navy)] space-y-0.5">
-            {profile.fullName && <p className="font-semibold">{profile.fullName}</p>}
-            {profile.bio && <p className="text-gray-500 whitespace-pre-line">{profile.bio}</p>}
-          </div>
+        {/* Username, Full Name, and Bio */}
+        <div className="mt-3 space-y-0.5">
+          <h1 className="text-sm font-bold text-[var(--color-navy)]">{profile.User?.username}</h1>
+          {profile.fullName && <p className="text-xs font-medium text-gray-800">{profile.fullName}</p>}
+          {profile.bio && (
+            <p className="text-xs text-gray-500 whitespace-pre-line leading-relaxed pt-0.5">
+              {profile.bio}
+            </p>
+          )}
+        </div>
+
+        {/* Actions Button */}
+        <div className="mt-3">
+          <EditProfileDialog profile={profile} />
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4 border-t border-gray-100 pt-2">
         <TabsList className="justify-center gap-0">
           <TabsTrigger value="posts" className="flex flex-1 items-center justify-center gap-1.5 rounded-t-md pt-1 outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-orange)]/30">
             <Grid3x3 className="h-4 w-4" aria-hidden="true" />
@@ -124,17 +131,17 @@ export default function ProfilePage() {
 
         <TabsContent value="posts">
           {postsLoading ? (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1">
               {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="aspect-square w-full" />
+                <Skeleton key={i} className="aspect-square w-full rounded-md" />
               ))}
             </div>
           ) : myPosts.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-gray-300 py-16 text-center text-gray-400">
+            <div className="rounded-2xl border border-dashed border-gray-200 py-12 px-4 text-center text-xs text-gray-400">
               Kamu belum membuat postingan.
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1">
               {myPosts.map((post) => (
                 <PostGridItem key={post.id} post={post} />
               ))}
@@ -146,29 +153,29 @@ export default function ProfilePage() {
           {savedLoading ? (
             <div className="grid grid-cols-3 gap-1" aria-label="Memuat postingan tersimpan">
               {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="aspect-square w-full" />
+                <Skeleton key={i} className="aspect-square w-full rounded-md" />
               ))}
             </div>
           ) : savedError ? (
-            <div className="rounded-2xl border border-dashed border-gray-300 px-6 py-12 text-center">
-              <p className="text-sm text-gray-500">Gagal memuat postingan tersimpan.</p>
+            <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-12 text-center">
+              <p className="text-xs text-gray-500">Gagal memuat postingan tersimpan.</p>
               <button
                 type="button"
                 onClick={() => refetchSaved()}
-                className="mt-3 text-sm font-semibold text-[var(--color-orange)] hover:underline cursor-pointer"
+                className="mt-3 text-xs font-semibold text-[var(--color-orange)] hover:underline cursor-pointer"
               >
                 Coba lagi
               </button>
             </div>
           ) : savedPosts.length === 0 ? (
-            <div className="flex flex-col items-center rounded-2xl border border-dashed border-gray-300 px-6 py-14 text-center">
-              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[var(--color-navy)]/20">
-                <Bookmark className="h-6 w-6 text-[var(--color-navy)]/60" aria-hidden="true" />
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-gray-200 px-4 py-12 text-center">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--color-navy)]/20">
+                <Bookmark className="h-5 w-5 text-[var(--color-navy)]/60" aria-hidden="true" />
               </div>
-              <p className="text-sm font-semibold text-[var(--color-navy)]">
+              <p className="text-xs font-semibold text-[var(--color-navy)]">
                 Belum ada postingan yang disimpan
               </p>
-              <p className="mt-1 max-w-xs text-xs text-gray-400">
+              <p className="mt-1 max-w-xs text-[11px] text-gray-400">
                 Ketuk ikon bookmark pada postingan mana pun untuk menyimpannya di sini. Hanya kamu
                 yang bisa melihat postingan tersimpan.
               </p>

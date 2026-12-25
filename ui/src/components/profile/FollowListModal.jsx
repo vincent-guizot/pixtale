@@ -30,7 +30,7 @@ export function FollowListModal({ open, onOpenChange, userId, type }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-6">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-[400px] p-5 rounded-2xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

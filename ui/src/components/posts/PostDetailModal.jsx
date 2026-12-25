@@ -30,60 +30,63 @@ export function PostDetailModal() {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && closePost()}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-[420px] p-0 overflow-hidden rounded-2xl max-h-[88vh] border border-gray-100 shadow-2xl">
         {isLoading || !post ? (
-          <div className="p-6 space-y-4">
-            <Skeleton className="h-8 w-40" />
-            <Skeleton className="aspect-square w-full" />
+          <div className="p-4 space-y-3">
+            <Skeleton className="h-6 w-32" />
+            <Skeleton className="aspect-square w-full rounded-xl" />
           </div>
         ) : (
-          <div className="flex flex-col max-h-[85vh]">
+          <div className="flex flex-col max-h-[88vh]">
+            {/* Header info */}
             <Link
               href={`/users/${post.User?.username}`}
               onClick={closePost}
-              className="flex items-center gap-3 px-5 pt-5 pb-3 hover:opacity-85 transition-opacity"
+              className="flex items-center gap-2.5 px-4 py-3 border-b border-gray-100 hover:opacity-85 transition-opacity"
             >
-              <Avatar className="h-9 w-9">
+              <Avatar className="h-8 w-8 ring-1 ring-gray-100">
                 <AvatarImage src={getImageUrl(post.User?.Profile?.avatarUrl)} alt={post.User?.username} />
-                <AvatarFallback>{post.User ? getInitials(post.User.username) : '?'}</AvatarFallback>
+                <AvatarFallback className="text-xs bg-orange-50 text-[var(--color-orange)]">
+                  {post.User ? getInitials(post.User.username) : '?'}
+                </AvatarFallback>
               </Avatar>
-              <div>
-                <p className="text-sm font-semibold text-[var(--color-navy)]">{post.User?.username}</p>
-                <p className="text-xs text-gray-400">{post.Category?.name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-[var(--color-navy)] truncate">{post.User?.username}</p>
+                <p className="text-[10px] text-gray-400">{post.Category?.name}</p>
               </div>
             </Link>
 
             <div className="flex-1 overflow-y-auto">
-              <div className="bg-black flex items-center justify-center max-h-[55vh]">
+              <div className="bg-black/5 flex items-center justify-center max-h-[45vh]">
                 <img
                   src={getImageUrl(post.imageUrl)}
                   alt={post.caption}
-                  className="max-h-[55vh] w-auto object-contain"
+                  className="max-h-[45vh] w-full object-contain bg-black"
                 />
               </div>
 
-              <div className="p-5 space-y-4">
+              <div className="p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-3">
                     <LikeButton postId={post.id} initialLiked={isLiked} />
                     <BookmarkButton postId={post.id} isBookmarked={post.isBookmarked} />
                   </div>
-                  <span className="text-xs text-gray-400">{timeAgo(post.createdAt)} ago</span>
+                  <span className="text-[11px] text-gray-400">{timeAgo(post.createdAt)} ago</span>
                 </div>
 
-                <p className="text-xs font-semibold text-[var(--color-navy)]">
-                  {post.likesCount ?? post.likedBy?.length ?? 0} likes
+                <p className="text-xs font-bold text-[var(--color-navy)]">
+                  {post.likesCount ?? post.likedBy?.length ?? 0} suka
                 </p>
 
                 {post.caption && (
-                  <p className="text-sm text-[var(--color-navy)]">
-                    <span className="font-semibold mr-1.5">{post.User?.username}</span>
+                  <p className="text-xs text-[var(--color-navy)] leading-relaxed">
+                    <span className="font-bold mr-1.5">{post.User?.username}</span>
                     {post.caption}
                   </p>
                 )}
 
-                <div className="border-t border-gray-100 pt-3">
-                  <p className="text-xs font-medium text-gray-400 mb-2">Komentar</p>
+                <div className="border-t border-gray-100 pt-2.5">
+                  <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Komentar</p>
                   <div className="space-y-1">
                     {post.Comments && post.Comments.length > 0 ? (
                       post.Comments.map((comment) => (
@@ -101,7 +104,7 @@ export function PostDetailModal() {
               </div>
             </div>
 
-            <div className="border-t border-gray-100 p-3 bg-white">
+            <div className="border-t border-gray-100 p-2.5 bg-white">
               <CommentForm onSubmit={(msg) => createComment.mutate(msg)} />
             </div>
           </div>

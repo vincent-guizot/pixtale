@@ -83,7 +83,7 @@ export function EditProfileDialog({ profile }) {
           Edit Profile
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-[400px] p-5 rounded-2xl">
         <DialogHeader>
           <DialogTitle>Edit Profil</DialogTitle>
         </DialogHeader>

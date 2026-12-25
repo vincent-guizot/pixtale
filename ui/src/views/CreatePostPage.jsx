@@ -100,7 +100,6 @@ export default function CreatePostPage() {
     setIsUploading(true);
     try {
       const data = await uploadApi.uploadImage(file);
-      // data.fileUrl: e.g. "/files/1729780000-12345.jpg"
       setValue('imageUrl', data.fileUrl, { shouldValidate: true });
       setImagePreview(getImageUrl(data.fileUrl));
       toast.success('Foto berhasil diunggah!');
@@ -161,9 +160,9 @@ export default function CreatePostPage() {
 
   if (isEditMode && postLoading) {
     return (
-      <div className="mx-auto max-w-xl space-y-4">
-        <Skeleton className="h-10 w-64 mx-auto" />
-        <Skeleton className="aspect-video w-full" />
+      <div className="w-full space-y-4">
+        <Skeleton className="h-8 w-48 mx-auto" />
+        <Skeleton className="aspect-video w-full rounded-2xl" />
       </div>
     );
   }
@@ -173,17 +172,18 @@ export default function CreatePostPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
-      <div className="text-center mb-8">
-        <h1 className="text-2xl font-bold text-[var(--color-navy)]">{isEditMode ? 'Edit post' : 'Create new post'}</h1>
-        <p className="text-sm text-gray-400 mt-1">Bagikan momen foto terbaikmu bersama PixTale ✨</p>
+    <div className="w-full">
+      <div className="text-center mb-4">
+        <h1 className="text-lg font-bold text-[var(--color-navy)]">
+          {isEditMode ? 'Edit Postingan' : 'Buat Postingan Baru'}
+        </h1>
+        <p className="text-xs text-gray-400 mt-0.5">Bagikan momen foto terbaikmu bersama PixTale ✨</p>
       </div>
 
-      <form onSubmit={onSubmit} className="rounded-2xl border border-gray-200 bg-white p-6 space-y-6">
-        <div className="space-y-3">
-          <Label className="font-semibold text-[var(--color-navy)]">Foto / Gambar Post</Label>
+      <form onSubmit={onSubmit} className="rounded-2xl border border-gray-100 bg-white p-4 space-y-4 shadow-2xs">
+        <div className="space-y-2">
+          <Label className="text-xs font-semibold text-[var(--color-navy)]">Foto / Gambar Post</Label>
 
-          {/* Hidden file input untuk Multer upload */}
           <input
             ref={fileInputRef}
             type="file"
@@ -193,22 +193,23 @@ export default function CreatePostPage() {
           />
 
           {imagePreview ? (
-            <div className="relative overflow-hidden rounded-xl border border-gray-200 group bg-black/5">
+            <div className="relative overflow-hidden rounded-xl border border-gray-100 group bg-black/5">
               <img
                 src={imagePreview}
                 alt="Preview"
-                className="aspect-video w-full object-contain bg-black"
+                className="aspect-square w-full object-contain bg-black"
                 onError={() => setImagePreview('')}
               />
-              <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading}
+                  className="h-8 text-xs"
                 >
-                  <Upload className="h-4 w-4 mr-1.5" /> Ganti Foto
+                  <Upload className="h-3.5 w-3.5 mr-1" /> Ganti
                 </Button>
                 <Button
                   type="button"
@@ -218,8 +219,10 @@ export default function CreatePostPage() {
                     setImagePreview('');
                     setValue('imageUrl', '');
                   }}
+                  disabled={isUploading}
+                  className="h-8 text-xs"
                 >
-                  <X className="h-4 w-4 mr-1.5" /> Hapus
+                  <X className="h-3.5 w-3.5 mr-1" /> Hapus
                 </Button>
               </div>
             </div>
@@ -229,78 +232,114 @@ export default function CreatePostPage() {
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className={`flex flex-col items-center justify-center aspect-video w-full rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-colors ${
+              className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 ${
                 isDragging
                   ? 'border-[var(--color-orange)] bg-orange-50/50'
-                  : 'border-gray-300 bg-gray-50/60 hover:bg-gray-100/60'
+                  : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50/50'
               }`}
             >
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm mb-3">
-                {isUploading ? (
-                  <Loader2 className="h-6 w-6 animate-spin text-[var(--color-orange)]" />
-                ) : (
-                  <ImageIcon className="h-6 w-6 text-[var(--color-orange)]" />
-                )}
-              </div>
-              <p className="text-sm font-semibold text-[var(--color-navy)]">
-                {isUploading ? 'Sedang mengunggah foto...' : 'Klik atau drag & drop foto ke sini'}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">Mendukung format JPG, PNG, WebP, atau GIF (Maks. 5MB)</p>
+              {isUploading ? (
+                <div className="flex flex-col items-center gap-2 py-4 text-gray-500">
+                  <Loader2 className="h-8 w-8 animate-spin text-[var(--color-orange)]" />
+                  <p className="text-xs font-medium">Mengunggah foto...</p>
+                </div>
+              ) : (
+                <>
+                  <div className="h-12 w-12 rounded-full bg-orange-50 text-[var(--color-orange)] flex items-center justify-center">
+                    <ImageIcon className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-[var(--color-navy)]">
+                      Klik atau seret foto ke sini
+                    </p>
+                    <p className="text-[11px] text-gray-400 mt-0.5">JPG, PNG, WebP, GIF (Maks. 5MB)</p>
+                  </div>
+                </>
+              )}
             </div>
           )}
-          {errors.imageUrl && <p className="text-xs text-red-500">{errors.imageUrl.message}</p>}
+
+          {errors.imageUrl && (
+            <p className="text-[11px] text-red-500 mt-1">{errors.imageUrl.message}</p>
+          )}
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="caption" className="font-semibold text-[var(--color-navy)]">Tulis Caption</Label>
-          <Textarea id="caption" rows={4} placeholder="Morning view never gets old ✨" {...register('caption')} />
-          <div className="flex justify-between items-center">
-            {errors.caption ? (
-              <p className="text-xs text-red-500">{errors.caption.message}</p>
-            ) : (
-              <span />
+        {/* Kategori Post */}
+        <div className="space-y-1.5">
+          <Label htmlFor="category" className="text-xs font-semibold text-[var(--color-navy)]">
+            Kategori
+          </Label>
+          <Controller
+            name="categoryId"
+            control={control}
+            render={({ field }) => (
+              <Select
+                value={field.value ? String(field.value) : undefined}
+                onValueChange={(val) => field.onChange(Number(val))}
+              >
+                <SelectTrigger id="category" className="w-full text-xs h-9">
+                  <SelectValue placeholder="Pilih kategori post" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoriesLoading ? (
+                    <div className="p-2 text-center text-xs text-gray-400">Memuat kategori...</div>
+                  ) : (
+                    categories?.map((cat) => (
+                      <SelectItem key={cat.id} value={String(cat.id)} className="text-xs">
+                        {cat.name}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
             )}
-            <span className="text-xs text-gray-400">
+          />
+          {errors.categoryId && (
+            <p className="text-[11px] text-red-500 mt-0.5">{errors.categoryId.message}</p>
+          )}
+        </div>
+
+        {/* Caption */}
+        <div className="space-y-1.5">
+          <div className="flex justify-between items-center">
+            <Label htmlFor="caption" className="text-xs font-semibold text-[var(--color-navy)]">
+              Caption
+            </Label>
+            <span
+              className={`text-[10px] ${
+                caption.length > CAPTION_MAX ? 'text-red-500 font-bold' : 'text-gray-400'
+              }`}
+            >
               {caption.length}/{CAPTION_MAX}
             </span>
           </div>
-        </div>
 
-        <div className="space-y-2">
-          <Label className="font-semibold text-[var(--color-navy)]">Pilih Kategori</Label>
-          {categoriesLoading ? (
-            <Skeleton className="h-11 w-full" />
-          ) : (
-            <Controller
-              control={control}
-              name="categoryId"
-              render={({ field }) => (
-                <Select value={field.value ? String(field.value) : undefined} onValueChange={(v) => field.onChange(Number(v))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih kategori post" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories?.map((cat) => (
-                      <SelectItem key={cat.id} value={String(cat.id)}>
-                        {cat.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
+          <Textarea
+            id="caption"
+            placeholder="Tulis caption foto kamu di sini..."
+            rows={3}
+            className="resize-none text-xs"
+            {...register('caption')}
+          />
+          {errors.caption && (
+            <p className="text-[11px] text-red-500 mt-0.5">{errors.caption.message}</p>
           )}
-          {errors.categoryId && <p className="text-xs text-red-500">{errors.categoryId.message}</p>}
         </div>
 
-        <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || isUploading}>
+        <Button
+          type="submit"
+          className="w-full h-9 text-xs font-semibold"
+          disabled={isSubmitting || isUploading}
+        >
           {isSubmitting ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin mr-2" /> Menyimpan...
+              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+              Menyimpan...
             </>
           ) : (
             <>
-              <SendHorizonal className="h-4 w-4 mr-2" /> {isEditMode ? 'Simpan Perubahan' : 'Bagikan Postingan'}
+              <SendHorizonal className="h-3.5 w-3.5 mr-1.5" />
+              {isEditMode ? 'Simpan Perubahan' : 'Bagikan Post'}
             </>
           )}
         </Button>

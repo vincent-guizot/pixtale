@@ -44,57 +44,62 @@ export function PostCard({ post }) {
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="mb-6 rounded-2xl border border-gray-200 bg-white overflow-hidden shadow-sm hover:shadow-md transition-shadow"
+      transition={{ duration: 0.3, ease: 'easeOut' }}
+      className="mb-4 rounded-2xl border border-gray-100 bg-white overflow-hidden shadow-2xs"
     >
-      <div className="flex items-center justify-between px-4 py-3">
-        <Link href={`/users/${post.User?.username}`} className="flex items-center gap-3 hover:opacity-85 transition-opacity">
-          <Avatar className="h-10 w-10">
+      {/* Header Post */}
+      <div className="flex items-center justify-between px-3.5 py-2.5">
+        <Link href={`/users/${post.User?.username}`} className="flex items-center gap-2.5 hover:opacity-85 transition-opacity">
+          <Avatar className="h-8 w-8 ring-1 ring-gray-100">
             <AvatarImage src={getImageUrl(post.User?.Profile?.avatarUrl)} alt={post.User?.username} />
-            <AvatarFallback>{post.User ? getInitials(post.User.username) : '?'}</AvatarFallback>
+            <AvatarFallback className="text-xs bg-orange-50 text-[var(--color-orange)]">
+              {post.User ? getInitials(post.User.username) : '?'}
+            </AvatarFallback>
           </Avatar>
           <div>
-            <p className="text-sm font-semibold text-[var(--color-navy)] leading-tight">{post.User?.username}</p>
-            <p className="text-xs text-gray-400 leading-tight">@{post.User?.username}</p>
+            <p className="text-xs font-semibold text-[var(--color-navy)] leading-tight">{post.User?.username}</p>
+            <p className="text-[10px] text-gray-400 leading-tight">@{post.User?.username}</p>
           </div>
         </Link>
 
         {(isOwner || isAdmin) && (
           <DropdownMenu>
             <DropdownMenuTrigger className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 cursor-pointer">
-              <MoreHorizontal className="h-5 w-5" />
+              <MoreHorizontal className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {isOwner && (
                 <DropdownMenuItem onClick={() => router.push(`/posts/${post.id}/edit`)}>
-                  <Pencil className="h-4 w-4 mr-2" /> Edit post
+                  <Pencil className="h-3.5 w-3.5 mr-2" /> Edit post
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={handleDelete} className="text-red-600">
-                <Trash2 className="h-4 w-4 mr-2" /> Hapus post
+                <Trash2 className="h-3.5 w-3.5 mr-2" /> Hapus post
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
       </div>
 
+      {/* Image Post */}
       <div
-        className="bg-black flex items-center justify-center cursor-pointer max-h-[500px] overflow-hidden group"
+        className="bg-black/5 flex items-center justify-center cursor-pointer max-h-[440px] overflow-hidden group"
         onClick={() => openPost(post.id)}
       >
         <img
           src={getImageUrl(post.imageUrl)}
           alt={post.caption}
-          className="w-full object-cover max-h-[500px] transition-transform duration-300 group-hover:scale-[1.01]"
+          className="w-full object-cover max-h-[440px] transition-transform duration-300 group-hover:scale-[1.01]"
           loading="lazy"
         />
       </div>
 
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-4">
+      {/* Footer & Actions */}
+      <div className="p-3.5">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-3">
             <LikeButton postId={post.id} initialLiked={post.isLiked} />
             <motion.button
               whileTap={{ scale: 0.85 }}
@@ -102,7 +107,7 @@ export function PostCard({ post }) {
               className="text-[var(--color-navy)] hover:opacity-70 transition-opacity cursor-pointer"
               aria-label="View comments"
             >
-              <MessageCircle className="h-6 w-6" />
+              <MessageCircle className="h-5 w-5" />
             </motion.button>
             <motion.button
               whileTap={{ scale: 0.85 }}
@@ -110,32 +115,32 @@ export function PostCard({ post }) {
               className="text-[var(--color-navy)] hover:opacity-70 transition-opacity cursor-pointer"
               aria-label="Share post"
             >
-              <Send className="h-6 w-6" />
+              <Send className="h-5 w-5" />
             </motion.button>
             <BookmarkButton postId={post.id} isBookmarked={post.isBookmarked} />
           </div>
 
           {post.Category && (
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--color-blue)]/10 text-[var(--color-blue)]">
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--color-blue)]/10 text-[var(--color-blue)]">
               {post.Category.name}
             </span>
           )}
         </div>
 
-        <p className="text-sm font-semibold text-[var(--color-navy)] mb-1">
-          {post.likesCount ?? post.likedBy?.length ?? 0} likes
+        <p className="text-xs font-bold text-[var(--color-navy)] mb-1">
+          {post.likesCount ?? post.likedBy?.length ?? 0} suka
         </p>
 
         {post.caption && (
-          <p className="text-sm text-[var(--color-navy)]">
-            <span className="font-semibold mr-1.5">{post.User?.username}</span>
+          <p className="text-xs text-[var(--color-navy)] leading-relaxed">
+            <span className="font-bold mr-1.5">{post.User?.username}</span>
             {post.caption}
           </p>
         )}
 
         <button
           onClick={() => openPost(post.id)}
-          className="text-xs text-gray-400 hover:text-gray-600 mt-2 block cursor-pointer"
+          className="text-[11px] text-gray-400 hover:text-gray-600 mt-1.5 block cursor-pointer"
         >
           Lihat semua komentar
         </button>

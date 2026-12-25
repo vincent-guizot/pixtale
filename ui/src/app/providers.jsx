@@ -10,7 +10,7 @@ export function Providers({ children }) {
     <QueryClientProvider client={queryClient}>
       {children}
       <PostDetailModal />
-      <Toaster position="top-right" richColors />
+      <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );
 }
