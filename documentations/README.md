@@ -1,13 +1,19 @@
-﻿# Dokumentasi PixTale
+# Dokumentasi PixTale
 
 Dokumentasi ekosistem **PixTale** dikelompokkan berdasarkan topik.
 
 ```text
 documentations/
-  README.md                 ← indeks ini
-  api/                      ← spesifikasi OpenAPI 3.0 (diekspor dari backend)
-  assets/                   ← referensi desain dan aset visual
+  README.md                 ? indeks ini
+  api/                      ? spesifikasi OpenAPI 3.0 (diekspor dari backend)
+  assets/                   ? referensi desain dan aset visual
 ```
+
+## Spesifikasi API (`documentations/api/`)
+
+| Berkas | Kegunaan |
+| ------ | -------- |
+| [openapi.json](./api/openapi.json) | Spesifikasi OpenAPI 3.0.3 seluruh endpoint PixTale API (juga di `/api/docs` & `/api/docs.json`) |
 
 ## Aset Desain (`documentations/assets/`)
 

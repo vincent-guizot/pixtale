@@ -1,6 +1,50 @@
-# 📸 Codigram API
+# 📸 PixTale API
 
-REST API media sosial sederhana (seperti Instagram) — dibangun dengan Node.js, Express, Sequelize, dan PostgreSQL.
+REST API platform media sosial visual **PixTale** — dibangun dengan Node.js, Express, Sequelize CLI, dan PostgreSQL (Neon / lokal port `1000`).
+
+---
+
+## Ringkasan Fitur
+- Autentikasi & otorisasi berbasis JWT + bcryptjs (ownership & role `admin`/`user`)
+- Post, kategori, komentar, like, follow, bookmark, notifikasi, profil, dan upload file
+- Response envelope 6-key `{ success, message, data, meta, error, requestId }` + header `X-Request-Id`
+- Observability: `/health`, `/version`, `/public`, `/monitoring` (admin), `/activities` (admin)
+- Dokumentasi Swagger / OpenAPI: `/api/docs`, `/api/docs.json`, dan `/api-docs`
+
+---
+
+## Konfigurasi Database
+Prioritas koneksi (`config/config.js`):
+1. `NEON_DIRECT_URL` / `NEON_DATABASE_URL` (dilewati otomatis saat `NODE_ENV=test`)
+2. `DIRECT_URL` / `DATABASE_URL`
+3. Fallback otomatis PostgreSQL lokal `localhost:1000` (`pixtale`)
+
+---
+
+## Menjalankan Secara Lokal
+```bash
+cd applications/api
+npm ci
+npm run db:create
+npm run migrate
+npm run seed
+npm test
+npm run dev
+```
+
+---
+
+## Akun Seed Default (password: `123`)
+| Email | Role |
+|---|---|
+| `admin@pixtale.com` | `admin` |
+| `jane@pixtale.com` | `user` |
+| `john@pixtale.com` | `user` |
+| `vincent@owner.com` | `admin` |
+| `admin@mail.com` | `admin` |
+| `tests@mail.com` | `admin` |
+| `dino@mail.com` | `user` |
+| `dina@mail.com` | `user` |
 
 ---
 
@@ -18,7 +62,7 @@ REST API media sosial sederhana (seperti Instagram) — dibangun dengan Node.js,
 
 ## Summary
 
-**Codigram** adalah aplikasi REST API media sosial sederhana. User dapat:
+**PixTale** adalah aplikasi REST API media sosial sederhana. User dapat:
 
 - Register & Login
 - Membuat Post

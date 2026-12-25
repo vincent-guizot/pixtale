@@ -5,12 +5,12 @@
  * Comments, Likes, Profile, dan Notifications.
  */
 const swaggerSpec = {
-  openapi: "3.0.0",
+  openapi: "3.0.3",
   info: {
-    title: "Codigram API",
+    title: "PixTale API",
     version: "1.0.0",
     description:
-      "REST API media sosial sederhana (seperti Instagram) — Express + Sequelize + PostgreSQL.",
+      "REST API platform media sosial visual PixTale — Express + Sequelize + PostgreSQL (Neon / lokal port 1000). Seluruh response memakai envelope 6-key { success, message, data, meta, error, requestId } dan header X-Request-Id.",
   },
   servers: [{ url: "/", description: "Current server" }],
   components: {
@@ -18,20 +18,56 @@ const swaggerSpec = {
       bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
     },
     schemas: {
+      ErrorBody: {
+        type: "object",
+        nullable: true,
+        required: ["code", "message"],
+        properties: {
+          code: { type: "string", example: "UNAUTHORIZED" },
+          message: { type: "string", example: "Unauthorized" },
+          details: { type: "string", nullable: true, example: "Invalid or expired token" },
+        },
+      },
+      PaginationMeta: {
+        type: "object",
+        required: ["page", "limit", "total", "totalPages", "hasNextPage", "hasPrevPage"],
+        properties: {
+          page: { type: "integer", example: 1 },
+          limit: { type: "integer", example: 20 },
+          total: { type: "integer", example: 42 },
+          totalPages: { type: "integer", example: 3 },
+          hasNextPage: { type: "boolean", example: true },
+          hasPrevPage: { type: "boolean", example: false },
+        },
+      },
       SuccessResponse: {
         type: "object",
+        required: ["success", "message", "data", "meta", "error", "requestId"],
         properties: {
-          status: { type: "string", example: "success" },
+          success: { type: "boolean", example: true },
           message: { type: "string", example: "Operation successful" },
-          data: { type: "object" },
+          data: { type: "object", nullable: true },
+          meta: {
+            type: "object",
+            nullable: true,
+            properties: {
+              pagination: { $ref: "#/components/schemas/PaginationMeta" },
+            },
+          },
+          error: { $ref: "#/components/schemas/ErrorBody", nullable: true, example: null },
+          requestId: { type: "string", format: "uuid" },
         },
       },
       ErrorResponse: {
         type: "object",
+        required: ["success", "message", "data", "meta", "error", "requestId"],
         properties: {
-          status: { type: "string", example: "error" },
+          success: { type: "boolean", example: false },
           message: { type: "string", example: "Unauthorized" },
-          details: { type: "string", example: "Invalid token" },
+          data: { type: "object", nullable: true, example: null },
+          meta: { type: "object", nullable: true, example: null },
+          error: { $ref: "#/components/schemas/ErrorBody" },
+          requestId: { type: "string", format: "uuid" },
         },
       },
       User: {
@@ -39,7 +75,7 @@ const swaggerSpec = {
         properties: {
           id: { type: "integer", example: 1 },
           username: { type: "string", example: "jane" },
-          email: { type: "string", example: "jane@codigram.com" },
+          email: { type: "string", example: "jane@pixtale.com" },
           role: { type: "string", example: "user" },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
@@ -193,6 +229,72 @@ const swaggerSpec = {
     { name: "Bookmarks", description: "Simpan / batal simpan post (Saved Posts)" },
   ],
   paths: {
+    "/health": {
+      get: {
+        tags: ["Observability"],
+        summary: "Status kesehatan layanan dan koneksi database",
+        responses: {
+          200: {
+            description: "Layanan sehat",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+          },
+        },
+      },
+    },
+    "/version": {
+      get: {
+        tags: ["Observability"],
+        summary: "Versi API dan runtime Node.js",
+        responses: {
+          200: {
+            description: "Versi berhasil diambil",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+          },
+        },
+      },
+    },
+    "/public": {
+      get: {
+        tags: ["Observability"],
+        summary: "Metadata publik layanan PixTale API",
+        responses: {
+          200: {
+            description: "Metadata berhasil diambil",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+          },
+        },
+      },
+    },
+    "/monitoring": {
+      get: {
+        tags: ["Observability"],
+        summary: "Metrik runtime & request (Admin only)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: "Metrik monitoring",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/activities": {
+      get: {
+        tags: ["Observability"],
+        summary: "Log aktivitas HTTP terbaru (Admin only)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: "Aktivitas terbaru",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
     // ===================== AUTH =====================
     "/register": {
       post: {

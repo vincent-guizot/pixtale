@@ -18,7 +18,7 @@ class LikeController {
   unlike = async (req, res, next) => {
     try {
       await likeService.unlike(req.user, req.params.postId);
-      return ApiResponse.success(res, { message: 'Post unliked successfully', data: {} });
+      return ApiResponse.success(res, { message: 'Post unliked successfully', data: null });
     } catch (err) {
       next(err);
     }

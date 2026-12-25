@@ -6,7 +6,7 @@ class PostController {
     try {
       const { categoryId, userId, search, page, limit, feed } = req.query;
       const currentUserId = req.user ? req.user.id : null;
-      const posts = await postService.findAll({
+      const result = await postService.findAll({
         categoryId,
         userId,
         search,
@@ -15,7 +15,17 @@ class PostController {
         currentUserId,
         feed,
       });
-      return ApiResponse.success(res, { message: 'Posts fetched successfully', data: posts });
+      if (result && result.pagination && Array.isArray(result.posts)) {
+        const p = result.pagination;
+        return ApiResponse.success(res, {
+          message: 'Posts fetched successfully',
+          data: result.posts,
+          meta: {
+            pagination: ApiResponse.buildPagination(p.page, p.limit, p.total),
+          },
+        });
+      }
+      return ApiResponse.success(res, { message: 'Posts fetched successfully', data: result });
     } catch (err) {
       next(err);
     }
@@ -83,7 +93,7 @@ class PostController {
   delete = async (req, res, next) => {
     try {
       await postService.delete(req.params.id, req.user);
-      return ApiResponse.success(res, { message: 'Post deleted successfully' });
+      return ApiResponse.success(res, { message: 'Post deleted successfully', data: null });
     } catch (err) {
       next(err);
     }
