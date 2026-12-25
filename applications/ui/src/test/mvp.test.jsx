@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { CaptionWithHashtags, extractHashtags } from '@/components/posts/CaptionWithHashtags';
+import {
+  CaptionWithHashtags,
+  extractHashtags,
+  extractMentions,
+} from '@/components/posts/CaptionWithHashtags';
+import { PostMediaCarousel, resolvePostMedia } from '@/components/posts/PostMediaCarousel';
+import { groupCommentsOneLevel } from '@/components/posts/CommentThreadList';
 import { setBookmarkFlag } from '@/hooks/useBookmarks';
 import { changePasswordSchema } from '@/schemas/profile.schema';
 import { AdminRoute, GuestRoute } from '@/components/layout/ProtectedRoute';
@@ -156,6 +162,60 @@ describe('PixTale MVP v1.0 & Admin CMS Frontend Tests', () => {
         </AdminRoute>
       );
       expect(screen.getByTestId('cms-panel')).toBeInTheDocument();
+    });
+  });
+
+  describe('PixTale v1.5: Carousel, @mention, and 1-Level Comment Threads', () => {
+    it('extracts unique @mentions and renders clickable /users/<username> links alongside #hashtags', () => {
+      expect(extractMentions('Trip seru bareng @Dina dan @jane (@dina)')).toEqual(['dina', 'jane']);
+
+      render(<CaptionWithHashtags text="Sunset bareng @dina di #bali" />);
+      const mentionLink = screen.getByRole('link', { name: '@dina' });
+      const tagLink = screen.getByRole('link', { name: '#bali' });
+      expect(mentionLink).toHaveAttribute('href', '/users/dina');
+      expect(tagLink).toHaveAttribute('href', '/explore?tag=bali');
+    });
+
+    it('sorts PostMedia by sortOrder and cycles slides in PostMediaCarousel', () => {
+      const post = {
+        id: 5,
+        caption: 'Carousel demo',
+        imageUrl: 'https://example.com/1.jpg',
+        media: [
+          { id: 2, imageUrl: 'https://example.com/2.jpg', sortOrder: 1 },
+          { id: 1, imageUrl: 'https://example.com/1.jpg', sortOrder: 0 },
+          { id: 3, imageUrl: 'https://example.com/3.jpg', sortOrder: 2 },
+        ],
+      };
+
+      expect(resolvePostMedia(post)).toEqual([
+        'https://example.com/1.jpg',
+        'https://example.com/2.jpg',
+        'https://example.com/3.jpg',
+      ]);
+
+      render(<PostMediaCarousel post={post} />);
+      expect(screen.getByText('1/3')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Foto berikutnya' }));
+      expect(screen.getByText('2/3')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Foto sebelumnya' }));
+      expect(screen.getByText('1/3')).toBeInTheDocument();
+    });
+
+    it('groups flat comments into 1-level parent comments with nested replies', () => {
+      const flat = [
+        { id: 1, message: 'Parent 1', parentId: null },
+        { id: 2, message: 'Reply 1A', parentId: 1 },
+        { id: 3, message: 'Parent 2', parentId: null },
+        { id: 4, message: 'Reply 1B', parentId: 1 },
+      ];
+
+      const grouped = groupCommentsOneLevel(flat);
+      expect(grouped).toHaveLength(2);
+      expect(grouped[0].replies.map((r) => r.id)).toEqual([2, 4]);
+      expect(grouped[1].replies).toHaveLength(0);
     });
   });
 });

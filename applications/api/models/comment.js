@@ -6,6 +6,12 @@ module.exports = (sequelize, DataTypes) => {
     static associate(models) {
       Comment.belongsTo(models.User, { foreignKey: 'userId' });
       Comment.belongsTo(models.Post, { foreignKey: 'postId' });
+      Comment.belongsTo(models.Comment, { as: 'parent', foreignKey: 'parentId' });
+      Comment.hasMany(models.Comment, {
+        as: 'replies',
+        foreignKey: 'parentId',
+        onDelete: 'CASCADE',
+      });
     }
   }
 
@@ -29,6 +35,11 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.INTEGER,
         allowNull: false,
         references: { model: 'Posts', key: 'id' },
+      },
+      parentId: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        references: { model: 'Comments', key: 'id' },
       },
     },
     {

@@ -974,3 +974,240 @@ describe('MVP Services Validation & Business Logic Tests', () => {
     );
   });
 });
+
+describe('PixTale v1.5 Feature Tests (Carousel, Replies, Mentions, Reports, Suspend)', () => {
+  const bcrypt = require('bcryptjs');
+  const http = require('node:http');
+  const app = require('../app');
+  const postService = require('../services/PostService');
+  const notificationService = require('../services/NotificationService');
+  const commentService = require('../services/CommentService');
+  const reportService = require('../services/ReportService');
+  const authService = require('../services/AuthService');
+  const adminService = require('../services/AdminService');
+  const { User, Post, Comment, Report, Notification } = require('../models');
+
+  async function withStubs(stubs, fn) {
+    const originals = stubs.map(([model, key]) => [model, key, model[key]]);
+    stubs.forEach(([model, key, impl]) => {
+      model[key] = impl;
+    });
+    try {
+      await fn();
+    } finally {
+      originals.forEach(([model, key, original]) => {
+        model[key] = original;
+      });
+    }
+  }
+
+  it('should normalize carousel mediaUrls (max 5) and reject more than 5 photos', () => {
+    const urls = postService.normalizeMediaUrls(['/files/a.jpg', '/files/b.jpg']);
+    assert.deepEqual(urls, ['/files/a.jpg', '/files/b.jpg']);
+
+    const fromJson = postService.normalizeMediaUrls('["/files/1.jpg","/files/2.jpg"]');
+    assert.deepEqual(fromJson, ['/files/1.jpg', '/files/2.jpg']);
+
+    const fallback = postService.normalizeMediaUrls(undefined, '/files/cover.jpg');
+    assert.deepEqual(fallback, ['/files/cover.jpg']);
+
+    assert.throws(
+      () => postService.normalizeMediaUrls(['1', '2', '3', '4', '5', '6']),
+      (err) => err.statusCode === 400 && err.message.includes('Maximum 5 photos')
+    );
+  });
+
+  it('should extract unique lowercase @mentions cleanly', () => {
+    const mentions = notificationService.extractMentions('Halo @Dino dan @dina! cc @dino & @x');
+    assert.deepEqual(mentions, ['dino', 'dina']);
+    assert.deepEqual(notificationService.extractMentions('no mentions here'), []);
+  });
+
+  it('should flatten nested comment replies to 1-level parentId and reject cross-post parent', async () => {
+    let createdPayload = null;
+    await withStubs(
+      [
+        [Post, 'findByPk', async () => ({ id: 10, userId: 2 })],
+        [
+          Comment,
+          'findByPk',
+          async (id) => {
+            if (id === 50) return { id: 50, postId: 10, userId: 3, parentId: 40 };
+            if (id === 99) return { id: 99, postId: 777, userId: 3, parentId: null };
+            return { id, postId: 10, userId: 4, parentId: 40, message: '@jane ok' };
+          },
+        ],
+        [
+          Comment,
+          'create',
+          async (payload) => {
+            createdPayload = payload;
+            return { id: 51, ...payload };
+          },
+        ],
+        [User, 'findByPk', async () => ({ id: 4, username: 'dino' })],
+        [User, 'findAll', async () => []],
+        [Notification, 'create', async () => ({})],
+      ],
+      async () => {
+        await commentService.create({ id: 4 }, { postId: 10, message: '@jane ok', parentId: 50 });
+        assert.equal(createdPayload.parentId, 40);
+
+        await assert.rejects(
+          () => commentService.create({ id: 4 }, { postId: 10, message: 'bad', parentId: 99 }),
+          (err) => err.statusCode === 400 && err.message.includes('does not belong')
+        );
+      }
+    );
+  });
+
+  it('should validate ReportService targetType, reason, self-report, and duplicate open report', async () => {
+    await assert.rejects(
+      () => reportService.createReport({ id: 4 }, { targetType: 'invalid', targetId: 1, reason: 'spam' }),
+      (err) => err.statusCode === 400
+    );
+
+    await assert.rejects(
+      () => reportService.createReport({ id: 4 }, { targetType: 'post', targetId: 1, reason: 'bad' }),
+      (err) => err.statusCode === 400
+    );
+
+    await assert.rejects(
+      () => reportService.createReport({ id: 4 }, { targetType: 'user', targetId: 4, reason: 'spam' }),
+      (err) => err.statusCode === 400 && err.message === 'You cannot report your own account'
+    );
+
+    await withStubs(
+      [
+        [Post, 'findByPk', async () => ({ id: 10 })],
+        [Report, 'findOne', async () => ({ id: 1, status: 'open' })],
+      ],
+      async () => {
+        await assert.rejects(
+          () => reportService.createReport({ id: 4 }, { targetType: 'post', targetId: 10, reason: 'spam' }),
+          (err) => err.statusCode === 409
+        );
+      }
+    );
+  });
+
+  it('should block suspended user on login (403) and auto-restore expired suspension', async () => {
+    process.env.JWT_SECRET = 'test-pixtale-secret-key';
+    const hash = await bcrypt.hash('123', 4);
+
+    // 1. Active suspension -> 403
+    await withStubs(
+      [
+        [
+          User,
+          'findOne',
+          async () => ({
+            id: 4,
+            email: 'dino@mail.com',
+            role: 'user',
+            password: hash,
+            isSuspended: true,
+            suspendedUntil: new Date(Date.now() + 86400_000),
+            suspensionReason: 'Spam berulang',
+          }),
+        ],
+      ],
+      async () => {
+        await assert.rejects(
+          () => authService.login({ email: 'dino@mail.com', password: '123' }),
+          (err) => err.statusCode === 403 && err.details.includes('Spam berulang')
+        );
+      }
+    );
+
+    // 2. Expired suspension -> auto-clears and succeeds
+    let cleared = null;
+    await withStubs(
+      [
+        [
+          User,
+          'findOne',
+          async () => ({
+            id: 4,
+            email: 'dino@mail.com',
+            role: 'user',
+            password: hash,
+            isSuspended: true,
+            suspendedUntil: new Date(Date.now() - 60_000),
+            suspensionReason: 'Old ban',
+            update: async (vals) => {
+              cleared = vals;
+            },
+          }),
+        ],
+      ],
+      async () => {
+        const res = await authService.login({ email: 'dino@mail.com', password: '123' });
+        assert.ok(res.access_token);
+        assert.deepEqual(cleared, {
+          isSuspended: false,
+          suspendedUntil: null,
+          suspensionReason: null,
+        });
+      }
+    );
+  });
+
+  it('should enforce AdminService suspend & report resolution guards and protect HTTP routes', async () => {
+    await assert.rejects(
+      () => adminService.suspendUser({ id: 1, role: 'admin' }, 1, { durationDays: 7 }),
+      (err) => err.statusCode === 400 && err.message === 'You cannot suspend your own account'
+    );
+
+    await withStubs(
+      [[User, 'findByPk', async () => ({ id: 2, role: 'admin' })]],
+      async () => {
+        await assert.rejects(
+          () => adminService.suspendUser({ id: 1, role: 'admin' }, 2, { durationDays: 7 }),
+          (err) => err.statusCode === 400 && err.message === 'Cannot suspend an admin account'
+        );
+      }
+    );
+
+    await withStubs(
+      [[Report, 'findByPk', async () => ({ id: 5, targetType: 'user', targetId: 4, status: 'open' })]],
+      async () => {
+        await assert.rejects(
+          () => adminService.resolveReport({ id: 1, role: 'admin' }, 5, { action: 'delete_target' }),
+          (err) => err.statusCode === 400
+        );
+      }
+    );
+
+    const server = app.listen(0);
+    const reqJson = (method, urlPath, headers = {}) =>
+      new Promise((resolve, reject) => {
+        const addr = server.address();
+        const req = http.request({ hostname: '127.0.0.1', port: addr.port, path: urlPath, method, headers }, (res) => {
+          let raw = '';
+          res.on('data', (c) => { raw += c; });
+          res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(raw) }));
+        });
+        req.on('error', reject);
+        req.end();
+      });
+
+    try {
+      process.env.JWT_SECRET = 'test-pixtale-secret-key';
+      const userToken = JwtUtil.sign({ id: 4, role: 'user' });
+
+      const unauthReport = await reqJson('POST', '/reports');
+      assert.equal(unauthReport.status, 401);
+
+      const unauthAdminReports = await reqJson('GET', '/admin/reports');
+      assert.equal(unauthAdminReports.status, 401);
+
+      const forbiddenAdminReports = await reqJson('GET', '/admin/reports', {
+        Authorization: `Bearer ${userToken}`,
+      });
+      assert.equal(forbiddenAdminReports.status, 403);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});

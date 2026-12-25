@@ -15,22 +15,23 @@ Panel **Admin CMS** terintegrasi di dalam aplikasi Next.js (`applications/ui`) p
 
 ---
 
-## 2. Daftar Modul Admin CMS (7 Halaman)
+## 2. Daftar Modul Admin CMS (8 Halaman)
 
 | Rute | Modul | Kemampuan Utama |
 | --- | --- | --- |
-| `/admin` | **Overview KPI** | 6 kartu statistik real-time (Total Pengguna + rincian Member/Admin, Total Postingan, Story Aktif 24 Jam, Total Komentar, Total Suka & Simpan, Kategori) serta daftar 5 postingan dan 5 akun terbaru. |
+| `/admin` | **Overview KPI** | Kartu statistik real-time (Total Pengguna + rincian Member/Admin/Suspended, Laporan Terbuka, Total Postingan, Story Aktif 24 Jam, Total Komentar, Total Suka & Simpan, Kategori) serta daftar 5 postingan dan 5 akun terbaru. |
 | `/admin/categories` | **Kategori Konten** | Tambah, ubah (`name` & `description`), dan hapus kategori konten. Kategori yang masih digunakan oleh post dilindungi penolakan `409 Conflict`. |
 | `/admin/posts` | **Moderasi Post** | Pencarian berdasarkan caption/`#hashtag`, filter kategori, paginasi, tautan langsung ke permalink `/posts/[id]`, serta penghapusan post melanggar. |
 | `/admin/stories` | **Moderasi Story 24j** | Filter status (`Semua`, `Aktif < 24 Jam`, `Kedaluwarsa`), pratinjau kartu gambar, jumlah penonton unik (`viewsCount`), waktu kedaluwarsa, dan hapus story. |
 | `/admin/comments` | **Moderasi Komentar** | Pencarian isi pesan komentar, pratinjau tautan target postingan, dan hapus komentar bermasalah. |
-| `/admin/users` | **Manajemen User** | Pencarian berdasarkan username/email/nama lengkap, filter role (`admin`/`user`), ubah role (`Jadikan Admin` / `Jadikan Member`), dan hapus akun. |
+| `/admin/reports` | **Antrean Laporan** | Filter status (`open`/`resolved`/`dismissed`/`all`) & target (`post`/`comment`/`story`/`user`), pratinjau langsung konten terlapor, serta aksi **Hapus Konten**, **Suspend Akun**, atau **Tolak**. |
+| `/admin/users` | **Manajemen User** | Pencarian pengguna, filter role & status (`Aktif`/`Ditangguhkan`), ubah role, **Suspend (1/7/30 hari atau Permanen)**, **Aktifkan Kembali (Unsuspend)**, dan hapus akun. |
 | `/admin/monitoring` | **Monitoring & Log** | Pemantauan status koneksi database & provider (`local`/`neon`), uptime server, total & error request, memori Node.js (RSS/Heap), dan tabel 100 aktivitas HTTP terakhir (auto-refresh 15 detik). |
 
 ---
 
 ## 3. Pengaman Operasional (*Guardrails*)
 
-- **Anti-Lockout Admin**: Tombol ubah role dan hapus akun dinonaktifkan pada baris akun admin yang sedang login di UI, dan divalidasi ulang di `AdminService` (`400 Bad Request`) agar admin tidak mencabut akses atau menghapus akunnya sendiri secara tidak sengaja.
+- **Anti-Lockout Admin**: Tombol ubah role, suspend, dan hapus akun dinonaktifkan pada baris akun admin yang sedang login di UI, dan divalidasi ulang di `AdminService` (`400 Bad Request`) agar admin tidak mencabut akses, menangguhkan, atau menghapus akunnya sendiri secara tidak sengaja.
 - **Integritas Kategori**: Penghapusan kategori hanya berhasil bila tidak ada postingan yang masih merujuk `categoryId` tersebut.
 - **Sinkronisasi Cache Instan**: Setiap aksi moderasi (hapus post, story, komentar, kategori, atau ubah role) otomatis memperbarui cache KPI dan daftar konten melalui invalidasi TanStack Query.

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Bookmark,
   ExternalLink,
+  Flag,
   FolderKanban,
   Heart,
   Image as ImageIcon,
@@ -47,10 +48,20 @@ export default function AdminOverviewPage() {
     {
       label: 'Total Pengguna',
       value: kpis.totalUsers ?? 0,
-      sub: `${kpis.memberUsersCount ?? 0} Member · ${kpis.adminUsersCount ?? 0} Admin`,
+      sub: `${kpis.memberUsersCount ?? 0} Member · ${kpis.adminUsersCount ?? 0} Admin${
+        kpis.suspendedUsersCount ? ` · ${kpis.suspendedUsersCount} Suspended` : ''
+      }`,
       icon: Users,
       accent: 'bg-blue-50 text-blue-600',
       href: '/admin/users',
+    },
+    {
+      label: 'Laporan Terbuka',
+      value: kpis.openReportsCount ?? 0,
+      sub: 'Menunggu peninjauan moderasi',
+      icon: Flag,
+      accent: 'bg-red-50 text-red-600',
+      href: '/admin/reports',
     },
     {
       label: 'Total Postingan',

@@ -58,8 +58,17 @@ Khusus pengguna ber-role `admin` (pengguna `user` biasa yang mengakses `/admin` 
 
 ---
 
-## 4. Di Luar Cakupan MVP v1.0 (*Post-MVP Roadmap*)
+## 4. Rilis v1.5 — Rich Social Engagement & Moderation Loop (Tersedia)
 
-- **v1.5**: Multi-photo carousel per postingan, balasan komentar 1-level (*threaded replies*), mention `@username` klikabel.
-- **v2.0**: Direct Message (DM) 1-on-1, akun privat (*follow request approval*), pelaporan konten oleh pengguna (*user reports queue*).
+Fitur berikut telah ditambahkan di atas MVP v1.0:
+1. **Multi-Photo Carousel (Maks 5 Foto)**: Tabel `PostMedia` (`sortOrder`), `Posts.imageUrl` tetap sebagai foto sampul, multi-upload & ubah urutan foto di `/create` & edit post, slider prev/next, dot indicator, counter `1/5`, dan badge jumlah foto di grid.
+2. **Threaded Comment Replies (1-Level) & `@mention`**: Kolom `parentId` pada `Comments` dengan perataan otomatis 1-level ala Instagram agar proporsional di kolom mobile `440px`, parsing `@mention` klikabel ke `/users/[username]` pada caption & komentar, serta notifikasi in-app tipe `reply` dan `mention`.
+3. **Report Content & Admin Reports Queue**: Member dapat melaporkan **Post, Komentar, Story, dan Akun User** (`POST /reports`) dengan alasan standar; Admin meninjau dan menindaklanjuti di `/admin/reports` (**Hapus Konten**, **Suspend Akun**, atau **Tolak**).
+4. **Suspend / Ban Akun Sementara & Permanen**: Admin dapat menangguhkan akun Member selama `1/7/30 hari` atau permanen di `/admin/users` (atau dari `/admin/reports`) dan mengaktifkannya kembali; pengecekan suspend diterapkan saat `POST /login` (`403 Forbidden` beserta alasan & masa berlaku).
+
+---
+
+## 5. Di Luar Cakupan v1.5 (*Post-v1.5 Roadmap*)
+
+- **v2.0**: Direct Message (DM) 1-on-1, Story Highlights permanen di profil, akun privat (*follow request approval*), dan analitik tren harian di Admin CMS.
 - **Sengaja Ditunda**: Video Reels / transcoding FFmpeg, live streaming, filter AR, dan mesin rekomendasi berbasis ML.

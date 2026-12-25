@@ -8,6 +8,13 @@ module.exports = (sequelize, DataTypes) => {
       Post.belongsTo(models.Category, { foreignKey: 'categoryId' });
       Post.hasMany(models.Comment, { foreignKey: 'postId', onDelete: 'CASCADE' });
       Post.hasMany(models.Bookmark, { foreignKey: 'postId', onDelete: 'CASCADE' });
+      if (models.PostMedia) {
+        Post.hasMany(models.PostMedia, {
+          as: 'media',
+          foreignKey: 'postId',
+          onDelete: 'CASCADE',
+        });
+      }
       Post.belongsToMany(models.User, {
         through: models.Like,
         foreignKey: 'postId',

@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
+  Ban,
+  CheckCircle2,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -12,31 +14,56 @@ import {
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { AdminPagination } from '@/components/admin/AdminPagination';
 import {
   useAdminUsers,
   useDeleteAdminUser,
+  useSuspendAdminUser,
+  useUnsuspendAdminUser,
   useUpdateUserRole,
 } from '@/hooks/useAdmin';
 import { useAuthStore } from '@/stores/authStore';
 import { getImageUrl, getInitials, timeAgo } from '@/lib/utils';
+
+const DURATION_OPTIONS = [
+  { value: '1', label: '1 Hari' },
+  { value: '7', label: '7 Hari' },
+  { value: '30', label: '30 Hari' },
+  { value: 'permanent', label: 'Permanen' },
+];
 
 export default function AdminUsersPage() {
   const currentUser = useAuthStore((s) => s.user);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
+  const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+
+  const [suspendTarget, setSuspendTarget] = useState(null);
+  const [duration, setDuration] = useState('7');
+  const [reason, setReason] = useState('');
 
   const { data, isLoading, isFetching, refetch } = useAdminUsers({
     search: search || undefined,
     role: role || undefined,
+    status: status || undefined,
     page,
     limit: 12,
   });
   const updateRole = useUpdateUserRole();
+  const suspendUser = useSuspendAdminUser();
+  const unsuspendUser = useUnsuspendAdminUser();
   const deleteUser = useDeleteAdminUser();
 
   const users = data?.items || [];
@@ -52,6 +79,7 @@ export default function AdminUsersPage() {
     setSearchInput('');
     setSearch('');
     setRole('');
+    setStatus('');
     setPage(1);
   };
 
@@ -60,6 +88,31 @@ export default function AdminUsersPage() {
     const label = nextRole === 'admin' ? 'Admin CMS' : 'Member biasa';
     if (confirm(`Ubah role @${account.username} menjadi ${label}?`)) {
       updateRole.mutate({ id: account.id, role: nextRole });
+    }
+  };
+
+  const handleSuspendSubmit = (e) => {
+    e.preventDefault();
+    if (!suspendTarget) return;
+    suspendUser.mutate(
+      {
+        id: suspendTarget.id,
+        durationDays: duration === 'permanent' ? null : Number(duration),
+        reason: reason.trim() || undefined,
+      },
+      {
+        onSuccess: () => {
+          setSuspendTarget(null);
+          setDuration('7');
+          setReason('');
+        },
+      }
+    );
+  };
+
+  const handleUnsuspend = (account) => {
+    if (confirm(`Aktifkan kembali akun @${account.username}?`)) {
+      unsuspendUser.mutate(account.id);
     }
   };
 
@@ -102,10 +155,24 @@ export default function AdminUsersPage() {
             <option value="user">Member (User)</option>
           </select>
 
+          <select
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter status akun"
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-[var(--color-orange)]"
+          >
+            <option value="">Semua Status</option>
+            <option value="active">Aktif</option>
+            <option value="suspended">Ditangguhkan</option>
+          </select>
+
           <Button type="submit" size="sm" className="h-9 text-xs">
             Filter
           </Button>
-          {(search || role) && (
+          {(search || role || status) && (
             <Button
               type="button"
               variant="outline"
@@ -151,7 +218,7 @@ export default function AdminUsersPage() {
                   <th className="px-4 py-3">Pengguna</th>
                   <th className="px-4 py-3">Email</th>
                   <th className="px-4 py-3">Post</th>
-                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Role & Status</th>
                   <th className="px-4 py-3">Terdaftar</th>
                   <th className="px-4 py-3 text-right">Aksi</th>
                 </tr>
@@ -159,6 +226,7 @@ export default function AdminUsersPage() {
               <tbody className="divide-y divide-slate-100 text-xs">
                 {users.map((account) => {
                   const isSelf = Number(currentUser?.id) === Number(account.id);
+                  const isAdminAccount = account.role === 'admin';
                   return (
                     <tr key={account.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3">
@@ -193,17 +261,31 @@ export default function AdminUsersPage() {
                         {account.postsCount ?? 0}
                       </td>
                       <td className="px-4 py-3">
-                        {account.role === 'admin' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                            <ShieldCheck className="h-3 w-3" />
-                            Admin
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
-                            <UserCheck className="h-3 w-3" />
-                            Member
-                          </span>
-                        )}
+                        <div className="flex flex-col items-start gap-1">
+                          {isAdminAccount ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                              <ShieldCheck className="h-3 w-3" />
+                              Admin
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                              <UserCheck className="h-3 w-3" />
+                              Member
+                            </span>
+                          )}
+
+                          {account.isSuspended && (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-semibold text-red-700"
+                              title={account.suspensionReason || 'Ditangguhkan'}
+                            >
+                              <Ban className="h-2.5 w-2.5" />
+                              {account.suspendedUntil
+                                ? `Suspend s/d ${new Date(account.suspendedUntil).toLocaleDateString('id-ID')}`
+                                : 'Ban Permanen'}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
                         {account.createdAt ? `${timeAgo(account.createdAt)} lalu` : '—'}
@@ -223,18 +305,45 @@ export default function AdminUsersPage() {
                             }
                             className="h-8 px-2.5 text-xs gap-1"
                           >
-                            {account.role === 'admin' ? (
+                            {isAdminAccount ? (
                               <>
                                 <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                                <span>Jadikan Member</span>
+                                <span>Member</span>
                               </>
                             ) : (
                               <>
                                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                                <span>Jadikan Admin</span>
+                                <span>Admin</span>
                               </>
                             )}
                           </Button>
+
+                          {!isAdminAccount &&
+                            (account.isSuspended ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={unsuspendUser.isPending}
+                                onClick={() => handleUnsuspend(account)}
+                                className="h-8 px-2.5 text-xs gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Aktifkan</span>
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isSelf}
+                                onClick={() => setSuspendTarget(account)}
+                                className="h-8 px-2.5 text-xs gap-1 text-amber-700 border-amber-200 hover:bg-amber-50"
+                              >
+                                <Ban className="h-3.5 w-3.5" />
+                                <span>Suspend</span>
+                              </Button>
+                            ))}
 
                           <Button
                             type="button"
@@ -264,6 +373,82 @@ export default function AdminUsersPage() {
 
         <AdminPagination pagination={pagination} onPageChange={setPage} />
       </section>
+
+      {/* Suspend Account Modal */}
+      <Dialog
+        open={Boolean(suspendTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSuspendTarget(null);
+            setDuration('7');
+            setReason('');
+          }
+        }}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[420px] p-5 rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Ban className="h-4 w-4 text-red-600" />
+              <span>Tangguhkan Akun @{suspendTarget?.username}</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSuspendSubmit} className="space-y-4 mt-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Durasi Penangguhan</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {DURATION_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setDuration(opt.value)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      duration === opt.value
+                        ? 'border-red-500 bg-red-50 text-red-700'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="suspend-reason" className="text-xs">
+                Alasan Penangguhan
+              </Label>
+              <Textarea
+                id="suspend-reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Contoh: Spam tautan berulang / pelanggaran pedoman komunitas"
+                rows={3}
+                className="text-xs resize-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSuspendTarget(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={suspendUser.isPending}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {suspendUser.isPending ? 'Memproses...' : 'Konfirmasi Suspend'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
