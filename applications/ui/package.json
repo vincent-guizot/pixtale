@@ -1,5 +1,5 @@
 {
-  "name": "codigram-frontend",
+  "name": "pixtale-ui",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -27,7 +27,7 @@
     "clsx": "^2.1.1",
     "framer-motion": "^14.6.0",
     "lucide-react": "^1.33.0",
-    "next": "^16.4.3",
+    "next": "^16.5.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-hook-form": "^7.85.0",
