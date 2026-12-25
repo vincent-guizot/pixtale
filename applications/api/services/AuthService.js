@@ -46,6 +46,29 @@ class AuthService {
       throw new AppError('Invalid email or password', 401);
     }
 
+    // Pengecekan status Suspend/Ban pada saat login
+    if (user.isSuspended) {
+      const now = new Date();
+      if (user.suspendedUntil && new Date(user.suspendedUntil) <= now) {
+        // Masa suspend sementara sudah berakhir → pulihkan akun otomatis
+        await user.update({
+          isSuspended: false,
+          suspendedUntil: null,
+          suspensionReason: null,
+        });
+      } else {
+        const reason = user.suspensionReason || 'Pelanggaran pedoman komunitas';
+        const untilInfo = user.suspendedUntil
+          ? `hingga ${new Date(user.suspendedUntil).toLocaleString('id-ID')}`
+          : 'secara permanen';
+        throw new AppError(
+          'Account is suspended',
+          403,
+          `Akun kamu ditangguhkan ${untilInfo}. Alasan: ${reason}`
+        );
+      }
+    }
+
     const access_token = JwtUtil.sign({ id: user.id, role: user.role });
 
     return { access_token, user };
