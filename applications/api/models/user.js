@@ -15,6 +15,13 @@ module.exports = (sequelize, DataTypes) => {
       });
       // Post yang disimpan (bookmark) oleh user ini
       User.hasMany(models.Bookmark, { foreignKey: 'userId', onDelete: 'CASCADE' });
+      // Stories 24 jam milik user & riwayat lihat story
+      if (models.Story) {
+        User.hasMany(models.Story, { foreignKey: 'userId', onDelete: 'CASCADE' });
+      }
+      if (models.StoryView) {
+        User.hasMany(models.StoryView, { foreignKey: 'viewerId', onDelete: 'CASCADE' });
+      }
       // Notifikasi yang DITERIMA user ini (mis. post-nya di-like/comment orang lain)
       User.hasMany(models.Notification, {
         as: 'notifications',
