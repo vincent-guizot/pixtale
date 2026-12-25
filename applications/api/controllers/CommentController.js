@@ -4,7 +4,7 @@ const ApiResponse = require('../utils/ApiResponse');
 class CommentController {
   create = async (req, res, next) => {
     try {
-      const { postId, message } = req.body;
+      const { postId, message, parentId } = req.body;
 
       if (!postId || !message) {
         return ApiResponse.error(res, {
@@ -14,7 +14,11 @@ class CommentController {
         });
       }
 
-      const comment = await commentService.create(req.user, { postId, message });
+      const comment = await commentService.create(req.user, {
+        postId: Number(postId),
+        message,
+        parentId: parentId ?? null,
+      });
       return ApiResponse.success(res, {
         message: 'Comment created successfully',
         data: comment,
