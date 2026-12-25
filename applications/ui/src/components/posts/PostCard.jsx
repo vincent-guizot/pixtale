@@ -1,6 +1,6 @@
 'use client';
 
-import { MessageCircle, MoreHorizontal, Send, Trash2, Pencil } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Link2, Trash2, Pencil, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -14,10 +14,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LikeButton } from './LikeButton';
 import { BookmarkButton } from './BookmarkButton';
+import { CaptionWithHashtags } from './CaptionWithHashtags';
 import { usePostModalStore } from '@/stores/postModalStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useDeletePost } from '@/hooks/usePosts';
-import { getInitials, getImageUrl } from '@/lib/utils';
+import { getInitials, getImageUrl, timeAgo } from '@/lib/utils';
 
 export function PostCard({ post }) {
   const openPost = usePostModalStore((s) => s.openPost);
@@ -34,11 +35,11 @@ export function PostCard({ post }) {
     }
   };
 
-  const handleShare = (e) => {
-    e.stopPropagation();
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(`${window.location.origin}/?post=${post.id}`);
-      toast.success('Link post disalin ke clipboard');
+  const handleCopyLink = (e) => {
+    e?.stopPropagation?.();
+    if (typeof window !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(`${window.location.origin}/posts/${post.id}`);
+      toast.success('Link permalink post disalin ke clipboard');
     }
   };
 
@@ -60,27 +61,36 @@ export function PostCard({ post }) {
           </Avatar>
           <div>
             <p className="text-xs font-semibold text-[var(--color-navy)] leading-tight">{post.User?.username}</p>
-            <p className="text-[10px] text-gray-400 leading-tight">@{post.User?.username}</p>
+            <p className="text-[10px] text-gray-400 leading-tight">
+              @{post.User?.username}
+              {post.createdAt ? ` · ${timeAgo(post.createdAt)}` : ''}
+            </p>
           </div>
         </Link>
 
-        {(isOwner || isAdmin) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 cursor-pointer">
-              <MoreHorizontal className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {isOwner && (
-                <DropdownMenuItem onClick={() => router.push(`/posts/${post.id}/edit`)}>
-                  <Pencil className="h-3.5 w-3.5 mr-2" /> Edit post
-                </DropdownMenuItem>
-              )}
+        <DropdownMenu>
+          <DropdownMenuTrigger className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 cursor-pointer">
+            <MoreHorizontal className="h-4 w-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => router.push(`/posts/${post.id}`)}>
+              <ExternalLink className="h-3.5 w-3.5 mr-2" /> Buka halaman post
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleCopyLink}>
+              <Link2 className="h-3.5 w-3.5 mr-2" /> Copy link
+            </DropdownMenuItem>
+            {isOwner && (
+              <DropdownMenuItem onClick={() => router.push(`/posts/${post.id}/edit`)}>
+                <Pencil className="h-3.5 w-3.5 mr-2" /> Edit post
+              </DropdownMenuItem>
+            )}
+            {(isOwner || isAdmin) && (
               <DropdownMenuItem onClick={handleDelete} className="text-red-600">
                 <Trash2 className="h-3.5 w-3.5 mr-2" /> Hapus post
               </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* Image Post */}
@@ -111,11 +121,12 @@ export function PostCard({ post }) {
             </motion.button>
             <motion.button
               whileTap={{ scale: 0.85 }}
-              onClick={handleShare}
+              onClick={handleCopyLink}
               className="text-[var(--color-navy)] hover:opacity-70 transition-opacity cursor-pointer"
-              aria-label="Share post"
+              aria-label="Copy post link"
+              title="Copy link"
             >
-              <Send className="h-5 w-5" />
+              <Link2 className="h-5 w-5" />
             </motion.button>
             <BookmarkButton postId={post.id} isBookmarked={post.isBookmarked} />
           </div>
@@ -134,16 +145,25 @@ export function PostCard({ post }) {
         {post.caption && (
           <p className="text-xs text-[var(--color-navy)] leading-relaxed">
             <span className="font-bold mr-1.5">{post.User?.username}</span>
-            {post.caption}
+            <CaptionWithHashtags text={post.caption} />
           </p>
         )}
 
-        <button
-          onClick={() => openPost(post.id)}
-          className="text-[11px] text-gray-400 hover:text-gray-600 mt-1.5 block cursor-pointer"
-        >
-          Lihat semua komentar
-        </button>
+        <div className="mt-1.5 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => openPost(post.id)}
+            className="text-[11px] text-gray-400 hover:text-gray-600 cursor-pointer"
+          >
+            Lihat semua komentar
+          </button>
+          <Link
+            href={`/posts/${post.id}`}
+            className="text-[11px] text-gray-400 hover:text-[var(--color-orange)]"
+          >
+            Detail →
+          </Link>
+        </div>
       </div>
     </motion.article>
   );

@@ -1,16 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import { Bookmark, Grid3x3 } from 'lucide-react';
+import Link from 'next/link';
+import { Bookmark, Grid3x3, LogOut, ShieldCheck } from 'lucide-react';
 import { useMyProfile } from '@/hooks/useProfile';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { usePosts } from '@/hooks/usePosts';
 import { useMyBookmarks } from '@/hooks/useBookmarks';
+import { useLogout } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EditProfileDialog } from '@/components/profile/EditProfileDialog';
+import { ChangePasswordDialog } from '@/components/profile/ChangePasswordDialog';
 import { FollowListModal } from '@/components/profile/FollowListModal';
 import { PostGridItem } from '@/components/posts/PostGridItem';
 import { getInitials, getImageUrl } from '@/lib/utils';
@@ -18,6 +22,7 @@ import { getInitials, getImageUrl } from '@/lib/utils';
 export default function ProfilePage() {
   const { data: profile, isLoading: profileLoading } = useMyProfile();
   const user = useAuthStore((state) => state.user);
+  const logout = useLogout();
   const { data: userProfile } = useUserProfile(user?.username);
 
   const [modalType, setModalType] = useState(null);
@@ -111,9 +116,28 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Actions Button */}
-        <div className="mt-3">
+        {/* Actions Row */}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <EditProfileDialog profile={profile} />
+          <ChangePasswordDialog />
+          {user?.role === 'admin' && (
+            <Button asChild variant="outline" size="sm" className="gap-1.5 border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100">
+              <Link href="/admin">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Panel Admin CMS</span>
+              </Link>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={logout}
+            className="gap-1.5 text-red-600 border-red-100 hover:bg-red-50 hover:text-red-700"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Keluar</span>
+          </Button>
         </div>
       </div>
 

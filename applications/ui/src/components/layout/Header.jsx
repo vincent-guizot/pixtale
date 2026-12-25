@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -17,6 +18,7 @@ import { getInitials, getImageUrl } from '@/lib/utils';
 export function Header() {
   const user = useAuthStore((s) => s.user);
   const logout = useLogout();
+  const isAdmin = user?.role === 'admin';
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-gray-100 bg-white/95 backdrop-blur-md">
@@ -24,8 +26,18 @@ export function Header() {
         {/* Logo Brand */}
         <Logo size="sm" />
 
-        {/* Right Action: Profil & Pengaturan */}
+        {/* Right Action: Admin shortcut + Profil & Pengaturan */}
         <div className="flex items-center gap-2">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--color-navy)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--color-orange)] transition-colors"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>CMS</span>
+            </Link>
+          )}
+
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center rounded-full outline-none cursor-pointer transition-transform hover:scale-105">
               <Avatar className="h-8 w-8 border border-gray-200 shadow-xs">
@@ -41,6 +53,13 @@ export function Header() {
                 <p className="text-xs text-gray-400 truncate">{user?.email}</p>
               </div>
               <DropdownMenuSeparator />
+              {isAdmin && (
+                <DropdownMenuItem asChild>
+                  <Link href="/admin" className="cursor-pointer font-semibold text-[var(--color-orange)]">
+                    Panel Admin CMS
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <Link href="/profile" className="cursor-pointer">
                   Profil Saya

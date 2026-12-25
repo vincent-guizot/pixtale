@@ -24,3 +24,13 @@ export function useUpdateProfile() {
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
 }
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (payload) => profileApi.changePassword(payload),
+    onSuccess: () => {
+      toast.success('Password berhasil diperbarui');
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+}
