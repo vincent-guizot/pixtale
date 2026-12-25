@@ -1,7 +1,7 @@
 {
-  "name": "codigram-api",
+  "name": "pixtale-api",
   "version": "1.0.0",
-  "description": "Codigram - REST API media sosial sederhana (Node.js + Express + Sequelize CLI + PostgreSQL/Neon)",
+  "description": "PixTale - REST API media sosial visual (Node.js + Express + Sequelize CLI + PostgreSQL/Neon)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

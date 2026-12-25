@@ -28,7 +28,7 @@ class CommentController {
   delete = async (req, res, next) => {
     try {
       await commentService.delete(req.params.id, req.user);
-      return ApiResponse.success(res, { message: 'Comment deleted successfully', data: {} });
+      return ApiResponse.success(res, { message: 'Comment deleted successfully', data: null });
     } catch (err) {
       next(err);
     }

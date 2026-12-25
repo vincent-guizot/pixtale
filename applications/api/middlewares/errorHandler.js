@@ -1,8 +1,9 @@
 const ApiResponse = require('../utils/ApiResponse');
+const { ERROR_CODES } = require('../constants');
 
 /**
  * Error handler terpusat. Menangkap AppError, SequelizeValidationError,
- * dan unhandled error lainnya dengan format konsisten (Task 6).
+ * dan unhandled error lainnya dengan format envelope 6-key.
  */
 module.exports = (err, req, res, next) => {
   // eslint-disable-next-line no-console
@@ -14,6 +15,7 @@ module.exports = (err, req, res, next) => {
     return ApiResponse.error(res, {
       message: 'Validation error',
       details,
+      code: ERROR_CODES.VALIDATION_ERROR,
       statusCode: 400,
     });
   }
@@ -26,6 +28,7 @@ module.exports = (err, req, res, next) => {
     return ApiResponse.error(res, {
       message: 'Conflict',
       details,
+      code: ERROR_CODES.CONFLICT,
       statusCode: 409,
     });
   }
@@ -35,6 +38,7 @@ module.exports = (err, req, res, next) => {
     return ApiResponse.error(res, {
       message: 'Unauthorized',
       details: 'Invalid or expired token',
+      code: ERROR_CODES.UNAUTHORIZED,
       statusCode: 401,
     });
   }
@@ -53,6 +57,7 @@ module.exports = (err, req, res, next) => {
   return ApiResponse.error(res, {
     message: 'Internal server error',
     details: isProd ? null : err.message,
+    code: ERROR_CODES.INTERNAL_ERROR,
     statusCode: 500,
   });
 };
