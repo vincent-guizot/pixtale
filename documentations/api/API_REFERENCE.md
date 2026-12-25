@@ -1,6 +1,6 @@
 # Referensi API — PixTale API
 
-Spesifikasi OpenAPI 3.0.3 lengkap (41 paths, 49 operasi, 16 schemas) tersedia pada [openapi.json](./openapi.json) serta Swagger UI interaktif di `GET /api/docs` dan `GET /api/docs.json`.
+Spesifikasi OpenAPI 3.0.3 lengkap (46 paths, 54 operasi, 18 schemas) tersedia pada [openapi.json](./openapi.json) serta Swagger UI interaktif di `GET /api/docs` dan `GET /api/docs.json`.
 
 ---
 
@@ -56,7 +56,7 @@ Seluruh endpoint PixTale API mengembalikan payload JSON seragam dengan 6 kunci u
 
 ---
 
-## 2. Daftar Seluruh Endpoint (49 Operasi)
+## 2. Daftar Seluruh Endpoint (54 Operasi)
 
 ### Observability
 | Method | Endpoint | Akses | Ringkasan |
@@ -77,7 +77,7 @@ Seluruh endpoint PixTale API mengembalikan payload JSON seragam dengan 6 kunci u
 | Method | Endpoint | Akses | Ringkasan |
 | --- | --- | --- | --- |
 | `GET` | `/posts` | JWT | Daftar post (`categoryId`, `userId`, `search`, `tag`, `feed=following`, `page`, `limit`) |
-| `POST` | `/posts` | JWT | Buat post baru (JSON `imageUrl` atau `multipart/form-data`) |
+| `POST` | `/posts` | JWT | Buat post baru (JSON `imageUrl`/`mediaUrls` maks 5 foto atau `multipart/form-data`) |
 | `GET` | `/posts/{id}` | JWT | Detail post lengkap beserta `Comments`, `likedBy`, `isLiked`, `isBookmarked` |
 | `PUT` | `/posts/{id}` | JWT (Owner) | Perbarui caption, gambar, atau kategori post milik sendiri |
 | `DELETE` | `/posts/{id}` | JWT (Owner/Admin) | Hapus post |
@@ -113,20 +113,23 @@ Seluruh endpoint PixTale API mengembalikan payload JSON seragam dengan 6 kunci u
 | `POST` | `/categories` | JWT (Admin) | Tambah kategori baru |
 | `PUT` | `/categories/{id}` | JWT (Admin) | Perbarui nama/deskripsi kategori |
 | `DELETE` | `/categories/{id}` | JWT (Admin) | Hapus kategori (menolak `409` bila masih digunakan post) |
-| `POST` | `/comments` | JWT | Tambah komentar pada post |
+| `POST` | `/comments` | JWT | Tambah komentar atau balasan 1-level (`parentId` opsional) + notifikasi `@mention` |
 | `DELETE` | `/comments/{id}` | JWT (Owner) | Hapus komentar milik sendiri |
 | `POST` | `/likes/{postId}` | JWT | Sukai sebuah post |
 | `DELETE` | `/likes/{postId}` | JWT | Batalkan suka pada post |
-| `GET` | `/notifications` | JWT | Daftar notifikasi in-app (`like`, `comment`, `follow`) |
+| `GET` | `/notifications` | JWT | Daftar notifikasi in-app (`like`, `comment`, `follow`, `reply`, `mention`) |
 | `PUT` | `/notifications/{id}/read` | JWT | Tandai satu notifikasi telah dibaca |
 | `PUT` | `/notifications/read-all` | JWT | Tandai seluruh notifikasi telah dibaca |
+| `POST` | `/reports` | JWT | Kirim laporan konten/akun (`post`, `comment`, `story`, `user`) ke antrean Admin |
 
 ### Admin CMS (`/admin/**`)
 | Method | Endpoint | Akses | Ringkasan |
 | --- | --- | --- | --- |
-| `GET` | `/admin/overview` | Admin | KPI ringkasan, 5 post terbaru, dan 5 pengguna terbaru |
-| `GET` | `/admin/users` | Admin | Daftar seluruh akun (`search`, `role`, `page`, `limit`) |
+| `GET` | `/admin/overview` | Admin | KPI ringkasan (termasuk `openReportsCount` & `suspendedUsersCount`), 5 post & user terbaru |
+| `GET` | `/admin/users` | Admin | Daftar seluruh akun (`search`, `role`, `status=active|suspended`, `page`, `limit`) |
 | `PATCH` | `/admin/users/{id}/role` | Admin | Ubah role `admin` ↔ `user` (blokir cabut role diri sendiri) |
+| `PATCH` | `/admin/users/{id}/suspend` | Admin | Tangguhkan akun Member (`durationDays`: `1/7/30` atau `null` permanen, + `reason`) |
+| `PATCH` | `/admin/users/{id}/unsuspend` | Admin | Aktifkan kembali akun yang sedang ditangguhkan |
 | `DELETE` | `/admin/users/{id}` | Admin | Hapus akun pengguna (blokir hapus akun sendiri) |
 | `GET` | `/admin/posts` | Admin | Daftar seluruh post untuk moderasi (`search`, `categoryId`, `page`, `limit`) |
 | `DELETE` | `/admin/posts/{id}` | Admin | Hapus post melanggar |
@@ -134,6 +137,8 @@ Seluruh endpoint PixTale API mengembalikan payload JSON seragam dengan 6 kunci u
 | `DELETE` | `/admin/stories/{id}` | Admin | Hapus story melanggar |
 | `GET` | `/admin/comments` | Admin | Daftar seluruh komentar (`search`, `page`, `limit`) |
 | `DELETE` | `/admin/comments/{id}` | Admin | Hapus komentar melanggar |
+| `GET` | `/admin/reports` | Admin | Antrean laporan komunitas (`status`, `targetType`, `page`, `limit`) beserta pratinjau target |
+| `PATCH` | `/admin/reports/{id}` | Admin | Tindak lanjuti laporan (`dismiss`, `resolve`, `delete_target`, `suspend_user`) |
 
 ---
 
