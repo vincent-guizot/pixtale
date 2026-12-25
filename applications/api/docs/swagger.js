@@ -46,7 +46,10 @@ const swaggerSpec = {
         properties: {
           success: { type: "boolean", example: true },
           message: { type: "string", example: "Operation successful" },
-          data: { type: "object", nullable: true },
+          data: {
+            nullable: true,
+            description: "Payload respons (object, array, atau null).",
+          },
           meta: {
             type: "object",
             nullable: true,
@@ -80,6 +83,8 @@ const swaggerSpec = {
           isSuspended: { type: "boolean", example: false },
           suspendedUntil: { type: "string", format: "date-time", nullable: true },
           suspensionReason: { type: "string", nullable: true },
+          postsCount: { type: "integer", example: 4 },
+          Profile: { $ref: "#/components/schemas/Profile", nullable: true },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
         },
@@ -88,13 +93,25 @@ const swaggerSpec = {
         type: "object",
         properties: {
           id: { type: "integer", example: 1 },
-          fullName: { type: "string", example: "Jane Doe" },
-          bio: { type: "string", example: "Suka jalan-jalan & fotografi" },
+          fullName: { type: "string", nullable: true, example: "Jane Doe" },
+          bio: { type: "string", nullable: true, example: "Suka jalan-jalan & fotografi" },
           avatarUrl: {
             type: "string",
+            nullable: true,
             example: "https://example.com/avatar.jpg",
           },
           userId: { type: "integer", example: 1 },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+          User: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              username: { type: "string" },
+              email: { type: "string" },
+              role: { type: "string" },
+            },
+          },
         },
       },
       Category: {
@@ -102,7 +119,9 @@ const swaggerSpec = {
         properties: {
           id: { type: "integer", example: 1 },
           name: { type: "string", example: "Travel" },
-          description: { type: "string", example: "Kategori Travel" },
+          description: { type: "string", nullable: true, example: "Kategori Travel" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
         },
       },
       PostMedia: {
@@ -136,6 +155,11 @@ const swaggerSpec = {
             example: 2,
             description: "Total like, selalu ada di list & detail",
           },
+          commentsCount: {
+            type: "integer",
+            example: 3,
+            description: "Total komentar (tersedia pada endpoint /admin/posts)",
+          },
           isLiked: {
             type: "boolean",
             example: false,
@@ -151,6 +175,8 @@ const swaggerSpec = {
             properties: {
               id: { type: "integer" },
               username: { type: "string" },
+              email: { type: "string" },
+              Profile: { $ref: "#/components/schemas/Profile", nullable: true },
             },
           },
           Category: {
@@ -192,6 +218,17 @@ const swaggerSpec = {
             properties: {
               id: { type: "integer" },
               username: { type: "string" },
+              email: { type: "string" },
+              Profile: { $ref: "#/components/schemas/Profile", nullable: true },
+            },
+          },
+          Post: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "integer" },
+              caption: { type: "string", nullable: true },
+              imageUrl: { type: "string", nullable: true },
             },
           },
         },
@@ -201,7 +238,6 @@ const swaggerSpec = {
         properties: {
           userId: { type: "integer", example: 3 },
           postId: { type: "integer", example: 1 },
-          parentId: { type: "integer", nullable: true, example: null },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
         },
@@ -219,7 +255,7 @@ const swaggerSpec = {
           isRead: { type: "boolean", example: false },
           recipientId: { type: "integer", example: 2 },
           actorId: { type: "integer", example: 3 },
-          postId: { type: "integer", example: 1 },
+          postId: { type: "integer", nullable: true, example: 1 },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
           actor: {
@@ -231,9 +267,10 @@ const swaggerSpec = {
           },
           Post: {
             type: "object",
+            nullable: true,
             properties: {
               id: { type: "integer" },
-              caption: { type: "string" },
+              caption: { type: "string", nullable: true },
             },
           },
         },
@@ -245,10 +282,20 @@ const swaggerSpec = {
           userId: { type: "integer", example: 2 },
           imageUrl: { type: "string", example: "/files/1792823677644-352718132.jpeg" },
           createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
           expiresAt: { type: "string", format: "date-time" },
           isViewed: { type: "boolean", example: false },
           viewsCount: { type: "integer", example: 3 },
           isActive: { type: "boolean", example: true },
+          User: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              username: { type: "string" },
+              email: { type: "string" },
+              Profile: { $ref: "#/components/schemas/Profile", nullable: true },
+            },
+          },
         },
       },
       StoryGroup: {
@@ -284,6 +331,7 @@ const swaggerSpec = {
           postsCount: { type: "integer", example: 4 },
           followersCount: { type: "integer", example: 12 },
           followingCount: { type: "integer", example: 9 },
+          followedAt: { type: "string", format: "date-time", nullable: true },
           Profile: { $ref: "#/components/schemas/Profile", nullable: true },
         },
       },
@@ -315,6 +363,30 @@ const swaggerSpec = {
           resolutionNote: { type: "string", nullable: true },
           resolvedAt: { type: "string", format: "date-time", nullable: true },
           createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+          reporter: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              username: { type: "string" },
+              email: { type: "string" },
+              Profile: { $ref: "#/components/schemas/Profile", nullable: true },
+            },
+          },
+          resolver: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "integer" },
+              username: { type: "string" },
+            },
+          },
+          targetPreview: {
+            type: "object",
+            nullable: true,
+            description: "Ringkasan target laporan (post, comment, story, atau user) pada GET /admin/reports",
+            additionalProperties: true,
+          },
         },
       },
       AdminOverview: {
