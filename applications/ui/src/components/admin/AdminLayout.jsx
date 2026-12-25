@@ -7,6 +7,7 @@ import {
   Activity,
   Camera,
   ExternalLink,
+  Flag,
   FolderKanban,
   Image as ImageIcon,
   LayoutDashboard,
@@ -22,6 +23,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/authStore';
 import { useLogout } from '@/hooks/useAuth';
+import { useAdminOverview } from '@/hooks/useAdmin';
 import { getImageUrl, getInitials } from '@/lib/utils';
 
 const NAV_ITEMS = [
@@ -30,6 +32,7 @@ const NAV_ITEMS = [
   { href: '/admin/posts', label: 'Moderasi Post', icon: ImageIcon },
   { href: '/admin/stories', label: 'Moderasi Story 24j', icon: Sparkles },
   { href: '/admin/comments', label: 'Moderasi Komentar', icon: MessageSquareText },
+  { href: '/admin/reports', label: 'Antrean Laporan', icon: Flag, showOpenReports: true },
   { href: '/admin/users', label: 'Manajemen User', icon: Users },
   { href: '/admin/monitoring', label: 'Monitoring & Log', icon: Activity },
 ];
@@ -38,6 +41,8 @@ export function AdminLayout({ children }) {
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
   const logout = useLogout();
+  const { data: overview } = useAdminOverview();
+  const openReportsCount = overview?.kpis?.openReportsCount ?? 0;
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isActive = (item) => {
@@ -107,7 +112,16 @@ export function AdminLayout({ children }) {
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
+                <span className="flex-1">{item.label}</span>
+                {item.showOpenReports && openReportsCount > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      active ? 'bg-white text-[var(--color-orange)]' : 'bg-red-500 text-white'
+                    }`}
+                  >
+                    {openReportsCount}
+                  </span>
+                )}
               </Link>
             );
           })}

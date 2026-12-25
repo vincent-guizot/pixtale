@@ -30,6 +30,35 @@ export function useUpdateUserRole() {
   });
 }
 
+export function useSuspendAdminUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, durationDays, reason }) =>
+      adminApi.suspendUser(id, { durationDays, reason }),
+    onSuccess: () => {
+      toast.success('Akun pengguna berhasil ditangguhkan');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+}
+
+export function useUnsuspendAdminUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => adminApi.unsuspendUser(id),
+    onSuccess: () => {
+      toast.success('Akun pengguna berhasil diaktifkan kembali');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+}
+
 export function useDeleteAdminUser() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -101,6 +130,32 @@ export function useDeleteAdminComment() {
       toast.success('Komentar dihapus oleh Admin');
       queryClient.invalidateQueries({ queryKey: ['admin', 'comments'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+}
+
+export function useAdminReports(params) {
+  return useQuery({
+    queryKey: ['admin', 'reports', params],
+    queryFn: () => adminApi.getReports(params),
+  });
+}
+
+export function useResolveAdminReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, resolutionNote, durationDays }) =>
+      adminApi.resolveReport(id, { action, resolutionNote, durationDays }),
+    onSuccess: () => {
+      toast.success('Laporan berhasil ditindaklanjuti');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'posts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'stories'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'comments'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),

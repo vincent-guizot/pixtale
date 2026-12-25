@@ -12,6 +12,12 @@ export const adminApi = {
   updateUserRole: (id, role) =>
     api.patch(`/admin/users/${id}/role`, { role }).then((res) => res.data.data),
 
+  suspendUser: (id, payload) =>
+    api.patch(`/admin/users/${id}/suspend`, payload).then((res) => res.data.data),
+
+  unsuspendUser: (id) =>
+    api.patch(`/admin/users/${id}/unsuspend`).then((res) => res.data.data),
+
   deleteUser: (id) => api.delete(`/admin/users/${id}`).then((res) => res.data),
 
   getPosts: (params) =>
@@ -37,6 +43,15 @@ export const adminApi = {
     })),
 
   deleteComment: (id) => api.delete(`/admin/comments/${id}`).then((res) => res.data),
+
+  getReports: (params) =>
+    api.get('/admin/reports', { params }).then((res) => ({
+      items: res.data.data ?? [],
+      pagination: res.data.meta?.pagination ?? null,
+    })),
+
+  resolveReport: (id, payload) =>
+    api.patch(`/admin/reports/${id}`, payload).then((res) => res.data.data),
 
   getMonitoring: () => api.get('/monitoring').then((res) => res.data.data),
 
