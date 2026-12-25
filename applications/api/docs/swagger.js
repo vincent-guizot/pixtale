@@ -445,7 +445,33 @@ const swaggerSpec = {
         responses: {
           200: {
             description: "Layanan sehat",
-            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "object",
+                          properties: {
+                            status: { type: "string", example: "healthy" },
+                            service: { type: "string", example: "pixtale-api" },
+                            version: { type: "string", example: "1.0.0" },
+                            environment: { type: "string", example: "development" },
+                            databaseReady: { type: "boolean", example: true },
+                            dbProvider: { type: "string", enum: ["local", "neon", "url"], example: "local" },
+                            uptimeSeconds: { type: "integer", example: 120 },
+                            timestamp: { type: "string", format: "date-time" },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
           },
         },
       },
@@ -457,7 +483,28 @@ const swaggerSpec = {
         responses: {
           200: {
             description: "Versi berhasil diambil",
-            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "object",
+                          properties: {
+                            service: { type: "string", example: "pixtale-api" },
+                            version: { type: "string", example: "1.0.0" },
+                            nodeVersion: { type: "string", example: "v24.18.1" },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
           },
         },
       },
@@ -469,7 +516,31 @@ const swaggerSpec = {
         responses: {
           200: {
             description: "Metadata berhasil diambil",
-            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "object",
+                          properties: {
+                            name: { type: "string", example: "PixTale API" },
+                            service: { type: "string", example: "pixtale-api" },
+                            version: { type: "string", example: "1.0.0" },
+                            docsUrl: { type: "string", example: "/api/docs" },
+                            openapiUrl: { type: "string", example: "/api/docs.json" },
+                            healthUrl: { type: "string", example: "/health" },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
           },
         },
       },
@@ -482,7 +553,45 @@ const swaggerSpec = {
         responses: {
           200: {
             description: "Metrik monitoring",
-            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "object",
+                          properties: {
+                            service: { type: "string", example: "pixtale-api" },
+                            environment: { type: "string", example: "development" },
+                            databaseReady: { type: "boolean", example: true },
+                            dbProvider: { type: "string", enum: ["local", "neon", "url"], example: "local" },
+                            uptimeSeconds: { type: "integer", example: 120 },
+                            requests: {
+                              type: "object",
+                              properties: {
+                                total: { type: "integer", example: 42 },
+                                errors: { type: "integer", example: 1 },
+                              },
+                            },
+                            memory: {
+                              type: "object",
+                              properties: {
+                                rssMB: { type: "number", example: 84.2 },
+                                heapUsedMB: { type: "number", example: 35.1 },
+                              },
+                            },
+                            timestamp: { type: "string", format: "date-time" },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
           },
           401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
@@ -497,7 +606,34 @@ const swaggerSpec = {
         responses: {
           200: {
             description: "Aktivitas terbaru",
-            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } },
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              requestId: { type: "string", example: "uuid" },
+                              method: { type: "string", example: "GET" },
+                              path: { type: "string", example: "/posts" },
+                              status: { type: "integer", example: 200 },
+                              durationMs: { type: "integer", example: 14 },
+                              timestamp: { type: "string", format: "date-time" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
           },
           401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
@@ -628,6 +764,14 @@ const swaggerSpec = {
               },
             },
           },
+          403: {
+            description: "Akun sedang ditangguhkan (suspended)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ErrorResponse" },
+              },
+            },
+          },
         },
       },
     },
@@ -674,7 +818,7 @@ const swaggerSpec = {
       },
       post: {
         tags: ["Posts"],
-        summary: "Buat post baru",
+        summary: "Buat post baru (mendukung Carousel maks 5 foto)",
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -684,12 +828,32 @@ const swaggerSpec = {
                 type: "object",
                 required: ["categoryId"],
                 properties: {
-                  caption: { type: "string", example: "Sunset di pantai 🌅" },
+                  caption: { type: "string", example: "Sunset di pantai 🌅 #travel @dina" },
                   imageUrl: {
                     type: "string",
                     example: "https://example.com/image.jpg",
                   },
+                  mediaUrls: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string" },
+                    description: "Daftar 1-5 URL foto untuk Carousel (opsional; foto pertama jadi sampul)",
+                    example: ["/files/slide-1.jpg", "/files/slide-2.jpg"],
+                  },
                   categoryId: { type: "integer", example: 1 },
+                },
+              },
+            },
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["categoryId"],
+                properties: {
+                  caption: { type: "string" },
+                  categoryId: { type: "integer" },
+                  image: { type: "string", format: "binary", description: "1-5 file gambar (jpg/png/webp/gif, maks 5MB/file)" },
+                  imageUrl: { type: "string" },
+                  mediaUrls: { type: "string", description: "JSON array URL gambar opsional" },
                 },
               },
             },
@@ -775,6 +939,14 @@ const swaggerSpec = {
               },
             },
           },
+          400: {
+            description: "ID post tidak valid",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          },
+          401: {
+            description: "Token tidak valid",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          },
           404: {
             description: "Post tidak ditemukan",
             content: {
@@ -787,7 +959,7 @@ const swaggerSpec = {
       },
       put: {
         tags: ["Posts"],
-        summary: "Update post (khusus pemilik)",
+        summary: "Update post (khusus pemilik, mendukung Carousel maks 5 foto)",
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -806,7 +978,25 @@ const swaggerSpec = {
                 properties: {
                   caption: { type: "string" },
                   imageUrl: { type: "string" },
+                  mediaUrls: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string" },
+                    description: "Daftar 1-5 URL foto untuk memperbarui urutan/isi Carousel",
+                  },
                   categoryId: { type: "integer" },
+                },
+              },
+            },
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  caption: { type: "string" },
+                  categoryId: { type: "integer" },
+                  image: { type: "string", format: "binary", description: "1-5 file gambar baru (maks 5MB/file)" },
+                  imageUrl: { type: "string" },
+                  mediaUrls: { type: "string", description: "JSON array URL gambar eksisting" },
                 },
               },
             },
@@ -830,6 +1020,10 @@ const swaggerSpec = {
                 },
               },
             },
+          },
+          400: {
+            description: "Validasi gagal (mis. melebihi 5 foto Carousel)",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
           },
           401: {
             description: "Token tidak valid",
@@ -934,12 +1128,13 @@ const swaggerSpec = {
               },
             },
           },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
       post: {
         tags: ["Categories"],
-        summary: "Buat kategori baru",
-        description: "Butuh login (bonus, di luar spec wajib awal).",
+        summary: "Buat kategori baru (Admin only)",
+        description: "Memerlukan autentikasi role admin.",
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -991,6 +1186,14 @@ const swaggerSpec = {
               },
             },
           },
+          403: {
+            description: "Khusus admin",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ErrorResponse" },
+              },
+            },
+          },
         },
       },
     },
@@ -999,9 +1202,9 @@ const swaggerSpec = {
     "/comments": {
       post: {
         tags: ["Comments"],
-        summary: "Buat comment baru",
+        summary: "Buat komentar baru atau balasan 1-level (reply)",
         description:
-          "Memicu Notification ke pemilik post (kecuali comment di post sendiri).",
+          "Mendukung balasan 1-level lewat `parentId` serta memicu notifikasi `comment`, `reply`, dan `mention`.",
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -1012,7 +1215,13 @@ const swaggerSpec = {
                 required: ["postId", "message"],
                 properties: {
                   postId: { type: "integer", example: 1 },
-                  message: { type: "string", example: "Keren banget fotonya!" },
+                  message: { type: "string", example: "Keren banget fotonya @dino!" },
+                  parentId: {
+                    type: "integer",
+                    nullable: true,
+                    description: "ID komentar induk untuk balasan 1-level (opsional)",
+                    example: null,
+                  },
                 },
               },
             },
@@ -1067,7 +1276,7 @@ const swaggerSpec = {
     "/comments/{id}": {
       delete: {
         tags: ["Comments"],
-        summary: "Hapus comment (khusus pemilik comment)",
+        summary: "Hapus comment (pemilik comment atau admin)",
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -1095,7 +1304,7 @@ const swaggerSpec = {
             },
           },
           403: {
-            description: "Bukan pemilik comment",
+            description: "Bukan pemilik comment atau admin",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ErrorResponse" },
@@ -1261,7 +1470,7 @@ const swaggerSpec = {
       },
       put: {
         tags: ["Profile"],
-        summary: "Update profile milik sendiri",
+        summary: "Update profile milik sendiri (JSON atau multipart/form-data)",
         description:
           "Ownership terjamin: selalu update berdasarkan user dari token, bukan id yang dikirim client.",
         security: [{ bearerAuth: [] }],
@@ -1281,6 +1490,16 @@ const swaggerSpec = {
                     type: "string",
                     example: "https://example.com/avatar.jpg",
                   },
+                },
+              },
+            },
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  fullName: { type: "string" },
+                  bio: { type: "string" },
+                  avatar: { type: "string", format: "binary", description: "File avatar (jpg/png/webp/gif, maks 5MB)" },
                 },
               },
             },
@@ -1304,6 +1523,10 @@ const swaggerSpec = {
                 },
               },
             },
+          },
+          400: {
+            description: "Validasi file avatar gagal",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
           },
           401: {
             description: "Token tidak valid",
@@ -1770,7 +1993,9 @@ const swaggerSpec = {
               },
             },
           },
+          400: { description: "ID user tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "User tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
     },
@@ -1794,7 +2019,9 @@ const swaggerSpec = {
               },
             },
           },
+          400: { description: "ID user tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "User tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
     },
@@ -1977,6 +2204,7 @@ const swaggerSpec = {
         parameters: [
           { name: "search", in: "query", schema: { type: "string" } },
           { name: "role", in: "query", schema: { type: "string", enum: ["admin", "user"] } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["active", "suspended"] } },
           { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
         ],
@@ -2247,7 +2475,9 @@ const swaggerSpec = {
                   durationDays: {
                     type: "integer",
                     nullable: true,
-                    description: "Durasi suspend dalam hari (1/7/30) atau null untuk permanen",
+                    minimum: 1,
+                    maximum: 365,
+                    description: "Durasi suspend dalam hari (1-365) atau null untuk permanen",
                     example: 7,
                   },
                   reason: { type: "string", example: "Pelanggaran pedoman komunitas (spam)" },
@@ -2297,6 +2527,7 @@ const swaggerSpec = {
               },
             },
           },
+          400: { description: "ID user tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           404: { description: "User tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
