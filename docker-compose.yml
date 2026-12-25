@@ -21,7 +21,7 @@ services:
 
   api:
     build:
-      context: ./api
+      context: ./applications/api
     ports:
       - "3520:5000"
     environment:
@@ -41,7 +41,7 @@ services:
 
   ui:
     build:
-      context: ./ui
+      context: ./applications/ui
       args:
         NEXT_PUBLIC_API_URL: http://localhost:3520
         NEXT_PUBLIC_API_BASE_URL: http://localhost:3520
