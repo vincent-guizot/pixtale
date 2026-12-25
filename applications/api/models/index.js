@@ -4,20 +4,13 @@ const fs = require('fs');
 const path = require('path');
 const process = require('process');
 const Sequelize = require('sequelize');
+const { resolveDatabaseConfig } = require('../config/config');
 
 const basename = path.basename(__filename);
-const env = process.env.NODE_ENV || 'development';
-const config = require(path.join(__dirname, '..', 'config', 'config.js'))[env];
+const resolved = resolveDatabaseConfig(process.env);
 
 const db = {};
-
-let sequelize;
-if (config.use_env_variable) {
-  const dbUrl = process.env[config.use_env_variable] || 'postgres://localhost:5432/pixtale_dev';
-  sequelize = new Sequelize(dbUrl, config);
-} else {
-  sequelize = new Sequelize(config.database, config.username, config.password, config);
-}
+const sequelize = new Sequelize(resolved.url, resolved.sequelizeOptions);
 
 fs.readdirSync(__dirname)
   .filter((file) => {
