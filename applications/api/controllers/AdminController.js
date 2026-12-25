@@ -16,8 +16,8 @@ class AdminController {
 
   listUsers = async (req, res, next) => {
     try {
-      const { search, role, page, limit } = req.query;
-      const result = await adminService.listUsers({ search, role, page, limit });
+      const { search, role, status, page, limit } = req.query;
+      const result = await adminService.listUsers({ search, role, status, page, limit });
       const p = result.pagination;
       return ApiResponse.success(res, {
         message: 'Admin users fetched successfully',
@@ -35,6 +35,34 @@ class AdminController {
       const updated = await adminService.updateUserRole(req.user, req.params.id, role);
       return ApiResponse.success(res, {
         message: 'User role updated successfully',
+        data: updated,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  suspendUser = async (req, res, next) => {
+    try {
+      const { durationDays, reason } = req.body;
+      const updated = await adminService.suspendUser(req.user, req.params.id, {
+        durationDays,
+        reason,
+      });
+      return ApiResponse.success(res, {
+        message: 'User suspended successfully',
+        data: updated,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  unsuspendUser = async (req, res, next) => {
+    try {
+      const updated = await adminService.unsuspendUser(req.params.id);
+      return ApiResponse.success(res, {
+        message: 'User unsuspended successfully',
         data: updated,
       });
     } catch (err) {
@@ -129,6 +157,38 @@ class AdminController {
       return ApiResponse.success(res, {
         message: 'Comment deleted by admin successfully',
         data: null,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  listReports = async (req, res, next) => {
+    try {
+      const { status, targetType, page, limit } = req.query;
+      const result = await adminService.listReports({ status, targetType, page, limit });
+      const p = result.pagination;
+      return ApiResponse.success(res, {
+        message: 'Admin reports fetched successfully',
+        data: result.reports,
+        meta: { pagination: ApiResponse.buildPagination(p.page, p.limit, p.total) },
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  resolveReport = async (req, res, next) => {
+    try {
+      const { action, resolutionNote, durationDays } = req.body;
+      const updated = await adminService.resolveReport(req.user, req.params.id, {
+        action,
+        resolutionNote,
+        durationDays,
+      });
+      return ApiResponse.success(res, {
+        message: 'Report updated successfully',
+        data: updated,
       });
     } catch (err) {
       next(err);
