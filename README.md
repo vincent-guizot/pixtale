@@ -1,74 +1,81 @@
-# PixTale 📸
+﻿# PixTale 📸
 
-PixTale adalah platform media sosial visual modern yang terbagi ke dalam arsitektur decoupled: backend REST API dan frontend berbasis Next.js dengan animasi interaktif Framer Motion.
+PixTale adalah platform media sosial visual modern yang terbagi ke dalam arsitektur terpisah: backend REST API (`applications/api`) dan frontend Next.js (`applications/ui`).
 
 ---
 
-## 🏛️ Arsitektur Proyek
+## 🏛️ Struktur Proyek
 
-```
+```text
 pixtale/
-├── api/             # Backend REST API (Node.js + Express + Sequelize + PostgreSQL)
-└── ui/              # Frontend Web Client (Next.js 16 + React 19 + Framer Motion + Tailwind CSS)
+├── applications/
+│   ├── api/            # Backend REST API (Node.js + Express + Sequelize + PostgreSQL)
+│   └── ui/             # Frontend Web Client (Next.js 16 + React 19 + Framer Motion + Tailwind CSS)
+├── documentations/
+│   ├── assets/         # Aset desain (design-system.jpg)
+│   └── README.md       # Indeks dokumentasi
+└── docker-compose.yml  # Stack lokal (PostgreSQL :1000, API :3520, UI :5020)
 ```
 
 ---
 
 ## 🚀 Tech Stack
 
-### Backend (`api`)
+### Backend (`applications/api`)
 - **Runtime**: Node.js
 - **Framework**: Express.js
-- **Database & ORM**: PostgreSQL, Sequelize ORM, Sequelize CLI
-- **Autentikasi**: JWT (JSON Web Tokens), Bcrypt password hashing
-- **File Upload**: Multer (mendukung format jpeg, png, webp, gif)
-- **Dokumentasi**: Swagger / OpenAPI (`/docs`)
+- **Database & ORM**: PostgreSQL (lokal port `1000` atau Neon), Sequelize ORM, Sequelize CLI
+- **Autentikasi**: JWT (JSON Web Tokens), Bcryptjs
+- **File Upload**: Multer (`jpeg`, `png`, `webp`, `gif`)
+- **Dokumentasi**: Swagger / OpenAPI (`/api-docs`, `/api/docs`, `/api/docs.json`)
 - **Testing**: Node.js Native Test Runner (`node --test`)
 
-### Frontend (`ui`)
+### Frontend (`applications/ui`)
 - **Framework**: Next.js 16 (App Router) + React 19
-- **Animasi**: Framer Motion (Page transitions, like pulse, hover animations)
+- **Animasi**: Framer Motion
 - **Styling**: Tailwind CSS v4, PostCSS
 - **Komponen**: Radix UI Primitives, Lucide Icons
-- **State Management**: Zustand (Auth store & Post modal store)
-- **Data Fetching**: TanStack React Query + Axios
+- **State & Data**: Zustand, TanStack React Query, Axios
 - **Form & Validasi**: React Hook Form + Zod
 - **Testing**: Vitest + React Testing Library + JSDOM
 
 ---
 
-## 🛠️ Panduan Memulai (Development)
+## 🛠️ Panduan Memulai
 
-### 1. Menjalankan Backend API
+### 1. Docker Compose (1 perintah)
 ```bash
-cd api
-npm install
+docker compose up --build
+```
+- PostgreSQL: `localhost:1000`
+- API: `http://localhost:3520`
+- UI: `http://localhost:5020`
+
+### 2. Development Lokal — Backend API
+```bash
+cd applications/api
+npm ci
+npm run db:create
+npm run migrate
+npm run seed
 npm run dev
 ```
-API akan berjalan di `http://localhost:3000`. Dokumentasi Swagger dapat diakses di `http://localhost:3000/docs`.
 
-### 2. Menjalankan Frontend UI (Next.js)
+### 3. Development Lokal — Frontend UI
 ```bash
-cd ui
-npm install
+cd applications/ui
+npm ci
 npm run dev
 ```
-Aplikasi web Next.js akan berjalan di `http://localhost:3000` (atau port alternatif jika port 3000 dipakai).
 
 ---
 
 ## 🧪 Menjalankan Automated Tests
 
-### Test Backend API
 ```bash
-cd api
-npm test
-```
-Menjalankan 28 unit & integration test suites untuk middlewares (`authenticate`, `authorizeAdmin`, `optionalAuth`, `errorHandler`, `upload`), utils (`ApiResponse`, `AppError`, `JwtUtil`), dan validasi service.
+# Backend API
+cd applications/api && npm test
 
-### Test Frontend UI
-```bash
-cd ui
-npm test
+# Frontend UI
+cd applications/ui && npm test
 ```
-Menjalankan test suite berbasis Vitest dan Testing Library untuk utilitas, Zustand stores, serta render komponen dan animasi Framer Motion.
