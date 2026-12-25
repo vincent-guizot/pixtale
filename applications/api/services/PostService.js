@@ -1,15 +1,23 @@
 const { Op } = require('sequelize');
 const db = require('../models');
-const { Post, User, Category, Comment } = db;
+const { Post, User, Profile, Category, Comment } = db;
 const AppError = require('../utils/AppError');
+const { MAX_LIMIT } = require('../constants');
 const {
   likesCountAttribute,
   getIsLikedAttribute,
   getIsBookmarkedAttribute,
 } = require('../utils/postAttributes');
 
+function normalizeHashtag(rawTag) {
+  return String(rawTag || '')
+    .trim()
+    .replace(/^#+/, '')
+    .replace(/[^a-zA-Z0-9_]/g, '');
+}
+
 class PostService {
-  async findAll({ categoryId, userId, search, page, limit, currentUserId, feed } = {}) {
+  async findAll({ categoryId, userId, search, tag, page, limit, currentUserId, feed } = {}) {
     const where = {};
     if (categoryId) {
       where.categoryId = Number(categoryId);
@@ -30,8 +38,23 @@ class PostService {
         where.userId = { [Op.in]: followingIds };
       }
     }
-    if (search && search.trim()) {
-      where.caption = { [Op.iLike]: `%${search.trim()}%` };
+
+    const captionConditions = [];
+    if (search && String(search).trim()) {
+      captionConditions.push({ caption: { [Op.iLike]: `%${String(search).trim()}%` } });
+    }
+    if (tag && String(tag).trim()) {
+      const cleanTag = normalizeHashtag(tag);
+      if (cleanTag) {
+        captionConditions.push({
+          caption: { [Op.iRegexp]: `(^|[^a-zA-Z0-9_])#${cleanTag}([^a-zA-Z0-9_]|$)` },
+        });
+      }
+    }
+    if (captionConditions.length === 1) {
+      where.caption = captionConditions[0].caption;
+    } else if (captionConditions.length > 1) {
+      where[Op.and] = captionConditions;
     }
 
     const attributes = {
@@ -43,16 +66,19 @@ class PostService {
     };
 
     const include = [
-      { model: User, attributes: ['id', 'username'] },
+      {
+        model: User,
+        attributes: ['id', 'username'],
+        include: [{ model: Profile, attributes: ['id', 'fullName', 'avatarUrl'] }],
+      },
       { model: Category, attributes: ['id', 'name'] },
     ];
 
     const order = [['createdAt', 'DESC']];
 
-    // Paginasi opsional
     if (page || limit) {
       const pageNum = Math.max(1, parseInt(page, 10) || 1);
-      const limitNum = Math.max(1, parseInt(limit, 10) || 10);
+      const limitNum = Math.min(MAX_LIMIT, Math.max(1, parseInt(limit, 10) || 10));
       const offset = (pageNum - 1) * limitNum;
 
       const { count, rows } = await Post.findAndCountAll({
@@ -85,7 +111,12 @@ class PostService {
   }
 
   async findById(id, currentUserId = null) {
-    const post = await this._getPostOr404(id, {
+    const postId = parseInt(id, 10);
+    if (!Number.isInteger(postId) || postId <= 0) {
+      throw new AppError('Invalid post ID provided', 400);
+    }
+
+    const post = await this._getPostOr404(postId, {
       attributes: {
         include: [
           likesCountAttribute,
@@ -94,18 +125,27 @@ class PostService {
         ],
       },
       include: [
-        { model: User, attributes: ['id', 'username'] },
+        {
+          model: User,
+          attributes: ['id', 'username'],
+          include: [{ model: Profile, attributes: ['id', 'fullName', 'avatarUrl'] }],
+        },
         { model: Category, attributes: ['id', 'name'] },
         {
           model: Comment,
-          include: [{ model: User, attributes: ['id', 'username'] }],
+          include: [
+            {
+              model: User,
+              attributes: ['id', 'username'],
+              include: [{ model: Profile, attributes: ['id', 'fullName', 'avatarUrl'] }],
+            },
+          ],
         },
         {
-          // Daftar user yang like post ini, lewat tabel junction Likes (Task 2, relasi M-N)
           model: User,
           as: 'likedBy',
           attributes: ['id', 'username'],
-          through: { attributes: [] }, // sembunyikan kolom Likes.createdAt/updatedAt biar output bersih
+          through: { attributes: [] },
         },
       ],
     });
@@ -115,11 +155,7 @@ class PostService {
   async create(currentUser, { caption, imageUrl, categoryId }) {
     const category = await Category.findByPk(categoryId);
     if (!category) {
-      throw new AppError(
-        "Category not found",
-        404,
-        "categoryId does not exist",
-      );
+      throw new AppError('Category not found', 404, 'categoryId does not exist');
     }
 
     return Post.create({
@@ -130,7 +166,6 @@ class PostService {
     });
   }
 
-  // Update: hanya owner (Task 4)
   async update(postId, currentUser, payload) {
     const post = await this._getOwnedPost(postId, currentUser, {
       allowAdmin: false,
@@ -145,7 +180,6 @@ class PostService {
     return post;
   }
 
-  // Delete: owner ATAU admin (Task 4 - bonus admin)
   async delete(postId, currentUser) {
     const post = await this._getOwnedPost(postId, currentUser, {
       allowAdmin: true,
@@ -157,7 +191,7 @@ class PostService {
   async _getPostOr404(id, options = {}) {
     const post = await Post.findByPk(id, options);
     if (!post) {
-      throw new AppError("Post not found", 404);
+      throw new AppError('Post not found', 404);
     }
     return post;
   }
@@ -165,13 +199,13 @@ class PostService {
   async _getOwnedPost(postId, currentUser, { allowAdmin }) {
     const post = await this._getPostOr404(postId);
     const isOwner = post.userId === currentUser.id;
-    const isAdmin = allowAdmin && currentUser.role === "admin";
+    const isAdmin = allowAdmin && currentUser.role === 'admin';
 
     if (!isOwner && !isAdmin) {
       throw new AppError(
-        "You are not allowed to modify this post",
+        'You are not allowed to modify this post',
         403,
-        "Forbidden: not the owner",
+        'Forbidden: not the owner'
       );
     }
 
@@ -180,3 +214,4 @@ class PostService {
 }
 
 module.exports = new PostService();
+module.exports.normalizeHashtag = normalizeHashtag;

@@ -7,5 +7,6 @@ const router = Router();
 
 router.get('/', authenticate, profileController.getMyProfile);
 router.put('/', authenticate, handleFileUpload('avatar'), profileController.updateMyProfile);
+router.put('/password', authenticate, profileController.changePassword);
 
 module.exports = router;

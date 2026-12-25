@@ -14,7 +14,7 @@ class CategoryController {
   create = async (req, res, next) => {
     try {
       const { name, description } = req.body;
-      if (!name) {
+      if (!name || !String(name).trim()) {
         return ApiResponse.error(res, {
           message: 'Validation error',
           details: 'name is required',
@@ -26,6 +26,31 @@ class CategoryController {
         message: 'Category created successfully',
         data: category,
         statusCode: 201,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  update = async (req, res, next) => {
+    try {
+      const { name, description } = req.body;
+      const category = await categoryService.update(req.params.id, { name, description });
+      return ApiResponse.success(res, {
+        message: 'Category updated successfully',
+        data: category,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  delete = async (req, res, next) => {
+    try {
+      await categoryService.delete(req.params.id);
+      return ApiResponse.success(res, {
+        message: 'Category deleted successfully',
+        data: null,
       });
     } catch (err) {
       next(err);

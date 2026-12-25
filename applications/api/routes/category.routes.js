@@ -5,8 +5,9 @@ const authorizeAdmin = require('../middlewares/authorizeAdmin');
 
 const router = Router();
 
-router.get('/', categoryController.getAll);
-// Bonus: create category (admin required)
+router.get('/', authenticate, categoryController.getAll);
 router.post('/', authenticate, authorizeAdmin, categoryController.create);
+router.put('/:id', authenticate, authorizeAdmin, categoryController.update);
+router.delete('/:id', authenticate, authorizeAdmin, categoryController.delete);
 
 module.exports = router;

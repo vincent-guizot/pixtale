@@ -1,15 +1,17 @@
 const postService = require('../services/PostService');
 const ApiResponse = require('../utils/ApiResponse');
+const { resolveUploadedMedia } = require('../utils/mediaStorage');
 
 class PostController {
   getAll = async (req, res, next) => {
     try {
-      const { categoryId, userId, search, page, limit, feed } = req.query;
+      const { categoryId, userId, search, tag, page, limit, feed } = req.query;
       const currentUserId = req.user ? req.user.id : null;
       const result = await postService.findAll({
         categoryId,
         userId,
         search,
+        tag,
         page,
         limit,
         currentUserId,
@@ -45,9 +47,9 @@ class PostController {
     try {
       let { caption, imageUrl, categoryId } = req.body;
 
-      // Ambil file yang diupload langsung via multipart form data jika ada
       if (req.file) {
-        imageUrl = `/files/${req.file.filename}`;
+        const uploaded = await resolveUploadedMedia(req.file, { folder: 'pixtale/posts' });
+        imageUrl = uploaded.url;
       }
 
       if (!categoryId) {
@@ -73,9 +75,9 @@ class PostController {
     try {
       let { caption, imageUrl, categoryId } = req.body;
 
-      // Ambil file baru yang diupload jika ada
       if (req.file) {
-        imageUrl = `/files/${req.file.filename}`;
+        const uploaded = await resolveUploadedMedia(req.file, { folder: 'pixtale/posts' });
+        imageUrl = uploaded.url;
       }
 
       const post = await postService.update(req.params.id, req.user, {
