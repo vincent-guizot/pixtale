@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Link2, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Flag, Link2, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -10,8 +11,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { LikeButton } from '@/components/posts/LikeButton';
 import { BookmarkButton } from '@/components/posts/BookmarkButton';
 import { CaptionWithHashtags } from '@/components/posts/CaptionWithHashtags';
-import { CommentItem } from '@/components/posts/CommentItem';
+import { PostMediaCarousel } from '@/components/posts/PostMediaCarousel';
+import { CommentThreadList } from '@/components/posts/CommentThreadList';
 import { CommentForm } from '@/components/posts/CommentForm';
+import { ReportDialog } from '@/components/reports/ReportDialog';
 import { usePost, useDeletePost } from '@/hooks/usePosts';
 import { useCreateComment, useDeleteComment } from '@/hooks/useComments';
 import { useAuthStore } from '@/stores/authStore';
@@ -22,6 +25,9 @@ export default function PostDetailPage() {
   const router = useRouter();
   const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const numericId = rawId ? Number(rawId) : undefined;
+
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
 
   const user = useAuthStore((s) => s.user);
   const { data: post, isLoading, isError } = usePost(rawId);
@@ -141,6 +147,20 @@ export default function PostDetailPage() {
                 {post.Category.name}
               </span>
             )}
+            {!isOwner && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setReportTarget({ type: 'post', id: post.id, label: 'Postingan' })
+                }
+                className="h-8 w-8 p-0 text-gray-400 hover:text-red-500 hover:bg-red-50"
+                title="Laporkan post"
+              >
+                <Flag className="h-3.5 w-3.5" />
+              </Button>
+            )}
             {isOwner && (
               <Button
                 type="button"
@@ -169,13 +189,11 @@ export default function PostDetailPage() {
           </div>
         </div>
 
-        <div className="bg-black flex items-center justify-center">
-          <img
-            src={getImageUrl(post.imageUrl)}
-            alt={post.caption || 'Post image'}
-            className="w-full max-h-[540px] object-contain"
-          />
-        </div>
+        <PostMediaCarousel
+          post={post}
+          containerClassName="bg-black"
+          imageClassName="w-full max-h-[540px] object-contain"
+        />
 
         <div className="p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -209,31 +227,48 @@ export default function PostDetailPage() {
           )}
 
           <div className="border-t border-gray-100 pt-3">
-            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">
               Komentar ({post.Comments?.length ?? 0})
             </p>
-            <div className="space-y-1.5">
-              {post.Comments && post.Comments.length > 0 ? (
-                post.Comments.map((comment) => (
-                  <CommentItem
-                    key={comment.id}
-                    comment={comment}
-                    onDelete={(commentId) => deleteComment.mutate(commentId)}
-                  />
-                ))
-              ) : (
-                <p className="text-xs text-gray-400 py-4 text-center">
-                  Belum ada komentar. Jadilah yang pertama berkomentar!
-                </p>
-              )}
-            </div>
+            <CommentThreadList
+              comments={post.Comments || []}
+              onDelete={(commentId) => deleteComment.mutate(commentId)}
+              onReply={(comment) =>
+                setReplyTarget({
+                  id: comment.id,
+                  username: comment.User?.username || 'user',
+                })
+              }
+              onReport={(comment) =>
+                setReportTarget({
+                  type: 'comment',
+                  id: comment.id,
+                  label: `Komentar @${comment.User?.username || 'user'}`,
+                })
+              }
+            />
           </div>
         </div>
 
         <div className="border-t border-gray-100 p-3 bg-gray-50/40">
-          <CommentForm onSubmit={(msg) => createComment.mutate(msg)} />
+          <CommentForm
+            onSubmit={(payload) => createComment.mutate(payload)}
+            isSubmitting={createComment.isPending}
+            replyTarget={replyTarget}
+            onCancelReply={() => setReplyTarget(null)}
+          />
         </div>
       </article>
+
+      <ReportDialog
+        open={Boolean(reportTarget)}
+        onOpenChange={(open) => {
+          if (!open) setReportTarget(null);
+        }}
+        targetType={reportTarget?.type}
+        targetId={reportTarget?.id}
+        targetLabel={reportTarget?.label}
+      />
     </div>
   );
 }

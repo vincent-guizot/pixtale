@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { UserCheck, UserPlus, ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Flag, UserCheck, UserPlus } from 'lucide-react';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { usePosts } from '@/hooks/usePosts';
 import { useToggleFollow } from '@/hooks/useFollow';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { EditProfileDialog } from '@/components/profile/EditProfileDialog';
 import { FollowListModal } from '@/components/profile/FollowListModal';
 import { PostGridItem } from '@/components/posts/PostGridItem';
+import { ReportDialog } from '@/components/reports/ReportDialog';
 import { getInitials, getImageUrl } from '@/lib/utils';
 
 export default function UserProfilePage() {
@@ -23,6 +24,7 @@ export default function UserProfilePage() {
   const toggleFollowMutation = useToggleFollow();
 
   const [modalType, setModalType] = useState(null);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const { data: userProfile, isLoading: isProfileLoading, isError } = useUserProfile(username);
 
@@ -64,7 +66,7 @@ export default function UserProfilePage() {
       <div className="w-full text-center py-12 px-4 space-y-4">
         <p className="text-base font-bold text-[var(--color-navy)]">Pengguna tidak ditemukan</p>
         <p className="text-xs text-gray-500">
-          Akun dengan username "@{username}" mungkin telah dihapus atau belum pernah dibuat.
+          Akun dengan username &quot;@{username}&quot; mungkin telah dihapus atau belum pernah dibuat.
         </p>
         <Button asChild variant="outline" size="sm">
           <Link href="/">
@@ -142,23 +144,36 @@ export default function UserProfilePage() {
               <EditProfileDialog profile={profileData} />
             </div>
           ) : (
-            <Button
-              onClick={handleToggleFollow}
-              disabled={toggleFollowMutation.isPending}
-              size="sm"
-              variant={isFollowing ? 'outline' : 'default'}
-              className="w-full text-xs h-9 font-semibold transition-colors"
-            >
-              {isFollowing ? (
-                <>
-                  <UserCheck className="h-3.5 w-3.5 mr-1.5" /> Following
-                </>
-              ) : (
-                <>
-                  <UserPlus className="h-3.5 w-3.5 mr-1.5" /> Follow
-                </>
-              )}
-            </Button>
+            <>
+              <Button
+                onClick={handleToggleFollow}
+                disabled={toggleFollowMutation.isPending}
+                size="sm"
+                variant={isFollowing ? 'outline' : 'default'}
+                className="flex-1 text-xs h-9 font-semibold transition-colors"
+              >
+                {isFollowing ? (
+                  <>
+                    <UserCheck className="h-3.5 w-3.5 mr-1.5" /> Following
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="h-3.5 w-3.5 mr-1.5" /> Follow
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setReportOpen(true)}
+                className="h-9 px-3 text-gray-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50"
+                title="Laporkan akun ini"
+                aria-label="Laporkan akun"
+              >
+                <Flag className="h-3.5 w-3.5" />
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -198,6 +213,16 @@ export default function UserProfilePage() {
         userId={userProfile.id}
         type={modalType || 'followers'}
       />
+
+      {!isOwnProfile && (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          targetType="user"
+          targetId={userProfile.id}
+          targetLabel={`Akun @${userProfile.username}`}
+        />
+      )}
     </div>
   );
 }
