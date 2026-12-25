@@ -28,41 +28,48 @@ function createMockRes() {
 }
 
 describe('ApiResponse Helper Tests', () => {
-  it('should format success response correctly with default status 200', () => {
+  it('should format success response with canonical 6-key envelope and default status 200', () => {
     const res = createMockRes();
     ApiResponse.success(res, { message: 'Operasi sukses', data: { id: 1, name: 'PixTale' } });
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.body, {
-      status: 'success',
-      message: 'Operasi sukses',
-      data: { id: 1, name: 'PixTale' },
-    });
+    assert.equal(res.body.success, true);
+    assert.equal(res.body.message, 'Operasi sukses');
+    assert.deepEqual(res.body.data, { id: 1, name: 'PixTale' });
+    assert.equal(res.body.meta, null);
+    assert.equal(res.body.error, null);
+    assert.ok(typeof res.body.requestId === 'string' && res.body.requestId.length > 0);
   });
 
-  it('should format custom status code for success (201 Created)', () => {
+  it('should format custom status code for success (201 Created) with meta pagination', () => {
     const res = createMockRes();
-    ApiResponse.success(res, { message: 'Created', data: { id: 2 }, statusCode: 201 });
+    const pagination = ApiResponse.buildPagination(1, 20, 45);
+    ApiResponse.success(res, { message: 'Created', data: { id: 2 }, meta: { pagination }, statusCode: 201 });
     assert.equal(res.statusCode, 201);
-    assert.equal(res.body.status, 'success');
+    assert.equal(res.body.success, true);
     assert.equal(res.body.message, 'Created');
+    assert.equal(res.body.meta.pagination.totalPages, 3);
+    assert.equal(res.body.meta.pagination.hasNextPage, true);
   });
 
-  it('should format error response correctly with status 404', () => {
+  it('should format error response with canonical 6-key envelope and status 404', () => {
     const res = createMockRes();
     ApiResponse.error(res, { message: 'Not found', details: 'Post not found', statusCode: 404 });
     assert.equal(res.statusCode, 404);
-    assert.deepEqual(res.body, {
-      status: 'error',
-      message: 'Not found',
-      details: 'Post not found',
-    });
+    assert.equal(res.body.success, false);
+    assert.equal(res.body.message, 'Not found');
+    assert.equal(res.body.data, null);
+    assert.equal(res.body.meta, null);
+    assert.equal(res.body.error.code, 'NOT_FOUND');
+    assert.equal(res.body.error.details, 'Post not found');
+    assert.ok(typeof res.body.requestId === 'string' && res.body.requestId.length > 0);
   });
 
   it('should format default 500 error response', () => {
     const res = createMockRes();
     ApiResponse.error(res, { message: 'Internal Server Error' });
     assert.equal(res.statusCode, 500);
-    assert.equal(res.body.status, 'error');
+    assert.equal(res.body.success, false);
+    assert.equal(res.body.error.code, 'INTERNAL_ERROR');
   });
 });
 
@@ -113,8 +120,9 @@ describe('ErrorHandler Middleware Tests', () => {
 
     errorHandler(err, {}, res, () => {});
     assert.equal(res.statusCode, 400);
-    assert.equal(res.body.status, 'error');
-    assert.equal(res.body.details, 'Validation isEmail on email failed');
+    assert.equal(res.body.success, false);
+    assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    assert.equal(res.body.error.details, 'Validation isEmail on email failed');
   });
 
   it('should map SequelizeUniqueConstraintError to HTTP 409', () => {
@@ -127,7 +135,8 @@ describe('ErrorHandler Middleware Tests', () => {
     errorHandler(err, {}, res, () => {});
     assert.equal(res.statusCode, 409);
     assert.equal(res.body.message, 'Conflict');
-    assert.equal(res.body.details, 'email already exists');
+    assert.equal(res.body.error.code, 'CONFLICT');
+    assert.equal(res.body.error.details, 'email already exists');
   });
 
   it('should handle AppError instances faithfully', () => {
@@ -137,7 +146,7 @@ describe('ErrorHandler Middleware Tests', () => {
     errorHandler(err, {}, res, () => {});
     assert.equal(res.statusCode, 404);
     assert.equal(res.body.message, 'Post not found');
-    assert.equal(res.body.details, 'Post ID 999 not found');
+    assert.equal(res.body.error.details, 'Post ID 999 not found');
   });
 
   it('should sanitize 500 error details in production', () => {
@@ -150,7 +159,7 @@ describe('ErrorHandler Middleware Tests', () => {
 
     assert.equal(res.statusCode, 500);
     assert.equal(res.body.message, 'Internal server error');
-    assert.equal(res.body.details, null);
+    assert.equal(res.body.error.details, undefined);
 
     process.env.NODE_ENV = prevEnv;
   });
@@ -195,7 +204,7 @@ describe('Authenticate Middleware Tests', () => {
 
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 401);
-    assert.equal(res.body.details, 'Invalid or expired token');
+    assert.equal(res.body.error.details, 'Invalid or expired token');
   });
 
   it('should assign decoded payload to req.user and call next() on valid token', () => {
@@ -227,7 +236,7 @@ describe('AuthorizeAdmin Middleware Tests', () => {
 
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 403);
-    assert.equal(res.body.details, 'Admin access required');
+    assert.equal(res.body.error.details, 'Admin access required');
   });
 
   it('should call next() when user has admin role', () => {
@@ -541,5 +550,111 @@ describe('BookmarkService Tests', () => {
         assert.equal(posts[0].bookmarkedAt, bookmarkedAt);
       }
     );
+  });
+});
+
+describe('Database Config Fallback Tests', () => {
+  const { resolveDatabaseConfig } = require('../config/config');
+
+  it('should fall back to local localhost:1000 when NEON and DATABASE_URL are empty', () => {
+    const resolved = resolveDatabaseConfig({ NODE_ENV: 'development', NEON_DATABASE_URL: '', DATABASE_URL: '' });
+    assert.equal(resolved.provider, 'local');
+    assert.ok(resolved.url.includes('localhost:1000/pixtale'));
+    assert.equal(resolved.sslRequired, false);
+  });
+
+  it('should ignore placeholder URLs and fall back to local localhost:1000', () => {
+    const resolved = resolveDatabaseConfig({
+      NODE_ENV: 'development',
+      NEON_DATABASE_URL: 'postgresql://<user>:<password>@<endpoint>.neon.tech/pixtale?sslmode=require',
+      DATABASE_URL: 'not-a-valid-url',
+    });
+    assert.equal(resolved.provider, 'local');
+    assert.ok(resolved.url.includes('localhost:1000/pixtale'));
+  });
+
+  it('should use NEON_DATABASE_URL in development when valid, and skip it during NODE_ENV=test', () => {
+    const neonUrl = 'postgresql://u:p@ep-cool.neon.tech/pixtale?sslmode=require';
+    const devResolved = resolveDatabaseConfig({ NODE_ENV: 'development', NEON_DATABASE_URL: neonUrl });
+    assert.equal(devResolved.provider, 'neon');
+    assert.equal(devResolved.sslRequired, true);
+
+    const testResolved = resolveDatabaseConfig({ NODE_ENV: 'test', NEON_DATABASE_URL: neonUrl });
+    assert.equal(testResolved.provider, 'local');
+    assert.equal(testResolved.sslRequired, false);
+  });
+});
+
+describe('HTTP Envelope, Observability, and OpenAPI Tests', () => {
+  const http = require('node:http');
+  const app = require('../app');
+  const swaggerSpec = require('../docs/swagger');
+
+  const reqJson = (server, method, urlPath, headers = {}) =>
+    new Promise((resolve, reject) => {
+      const addr = server.address();
+      const req = http.request({ hostname: '127.0.0.1', port: addr.port, path: urlPath, method, headers }, (res) => {
+        let raw = '';
+        res.on('data', (c) => { raw += c; });
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: JSON.parse(raw) }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+
+  it('should validate OpenAPI 3.0.3 spec has zero missing schema refs', () => {
+    assert.equal(swaggerSpec.openapi, '3.0.3');
+    assert.equal(swaggerSpec.info.title, 'PixTale API');
+    const raw = JSON.stringify(swaggerSpec);
+    const refs = [...raw.matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g)].map((m) => m[1]);
+    for (const ref of refs) {
+      assert.ok(swaggerSpec.components.schemas[ref], `missing schema ref: ${ref}`);
+    }
+  });
+
+  it('should serve observability endpoints, propagate X-Request-Id, and protect admin endpoints', async () => {
+    const server = app.listen(0);
+    try {
+      const version = await reqJson(server, 'GET', '/version', { 'X-Request-Id': 'req-pix-01' });
+      assert.equal(version.status, 200);
+      assert.equal(version.headers['x-request-id'], 'req-pix-01');
+      assert.equal(version.body.success, true);
+      assert.equal(version.body.error, null);
+      assert.equal(version.body.requestId, 'req-pix-01');
+
+      const pub = await reqJson(server, 'GET', '/public');
+      assert.equal(pub.status, 200);
+      assert.equal(pub.body.data.name, 'PixTale API');
+
+      const docs = await reqJson(server, 'GET', '/api/docs.json');
+      assert.equal(docs.status, 200);
+      assert.equal(docs.body.info.title, 'PixTale API');
+
+      const monUnauth = await reqJson(server, 'GET', '/monitoring');
+      assert.equal(monUnauth.status, 401);
+      assert.equal(monUnauth.body.success, false);
+
+      process.env.JWT_SECRET = 'test-pixtale-secret-key';
+      const userToken = JwtUtil.sign({ id: 2, role: 'user' });
+      const monForbidden = await reqJson(server, 'GET', '/monitoring', { Authorization: `Bearer ${userToken}` });
+      assert.equal(monForbidden.status, 403);
+
+      const adminToken = JwtUtil.sign({ id: 1, role: 'admin' });
+      const monOk = await reqJson(server, 'GET', '/monitoring', { Authorization: `Bearer ${adminToken}` });
+      assert.equal(monOk.status, 200);
+      assert.equal(monOk.body.success, true);
+
+      const actOk = await reqJson(server, 'GET', '/activities', { Authorization: `Bearer ${adminToken}` });
+      assert.equal(actOk.status, 200);
+      assert.ok(Array.isArray(actOk.body.data));
+      assert.ok(actOk.body.meta && actOk.body.meta.pagination);
+
+      const missing = await reqJson(server, 'GET', '/unknown-endpoint-check');
+      assert.equal(missing.status, 404);
+      assert.equal(missing.body.success, false);
+      assert.equal(missing.body.error.code, 'NOT_FOUND');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
