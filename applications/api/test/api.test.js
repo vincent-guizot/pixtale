@@ -653,8 +653,324 @@ describe('HTTP Envelope, Observability, and OpenAPI Tests', () => {
       assert.equal(missing.status, 404);
       assert.equal(missing.body.success, false);
       assert.equal(missing.body.error.code, 'NOT_FOUND');
+
+      // Mandatory auth gate checks for private Member & Admin CMS endpoints
+      for (const protectedPath of ['/stories', '/posts', '/users', '/categories', '/admin/overview']) {
+        const unauthRes = await reqJson(server, 'GET', protectedPath);
+        assert.equal(unauthRes.status, 401, `Expected 401 on ${protectedPath} without JWT`);
+      }
+
+      for (const adminPath of ['/admin/overview', '/admin/users', '/admin/posts', '/admin/stories', '/admin/comments']) {
+        const forbiddenRes = await reqJson(server, 'GET', adminPath, {
+          Authorization: `Bearer ${userToken}`,
+        });
+        assert.equal(forbiddenRes.status, 403, `Expected 403 on ${adminPath} for member token`);
+      }
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
+  });
+});
+
+describe('MediaStorage Adapter Tests', () => {
+  const {
+    resolveCloudinaryConfig,
+    signCloudinaryParams,
+    resolveUploadedMedia,
+  } = require('../utils/mediaStorage');
+
+  it('should return null when Cloudinary env vars are empty or placeholders', () => {
+    assert.equal(resolveCloudinaryConfig({}), null);
+    assert.equal(
+      resolveCloudinaryConfig({
+        CLOUDINARY_CLOUD_NAME: 'your_cloud_name',
+        CLOUDINARY_API_KEY: '12345',
+        CLOUDINARY_API_SECRET: 'secret',
+      }),
+      null
+    );
+  });
+
+  it('should parse valid CLOUDINARY_URL or explicit CLOUDINARY_* variables', () => {
+    const fromUrl = resolveCloudinaryConfig({
+      CLOUDINARY_URL: 'cloudinary://112233:mysecret@pixtale-cloud',
+    });
+    assert.deepEqual(fromUrl, {
+      cloudName: 'pixtale-cloud',
+      apiKey: '112233',
+      apiSecret: 'mysecret',
+    });
+
+    const fromVars = resolveCloudinaryConfig({
+      CLOUDINARY_CLOUD_NAME: 'pixtale-explicit',
+      CLOUDINARY_API_KEY: '998877',
+      CLOUDINARY_API_SECRET: 'topsecret',
+    });
+    assert.deepEqual(fromVars, {
+      cloudName: 'pixtale-explicit',
+      apiKey: '998877',
+      apiSecret: 'topsecret',
+    });
+  });
+
+  it('should produce deterministic SHA-1 Cloudinary signature and local file fallback', async () => {
+    const sigA = signCloudinaryParams({ timestamp: 1700000000, folder: 'pixtale' }, 'sec123');
+    const sigB = signCloudinaryParams({ folder: 'pixtale', timestamp: 1700000000 }, 'sec123');
+    assert.equal(sigA, sigB);
+    assert.equal(sigA.length, 40);
+
+    const localMedia = await resolveUploadedMedia(
+      { filename: 'photo-1.webp', mimetype: 'image/webp', size: 2048 },
+      { env: {} }
+    );
+    assert.equal(localMedia.provider, 'local');
+    assert.equal(localMedia.url, '/files/photo-1.webp');
+  });
+});
+
+describe('MVP Services Validation & Business Logic Tests', () => {
+  const bcrypt = require('bcryptjs');
+  const postService = require('../services/PostService');
+  const profileService = require('../services/ProfileService');
+  const categoryService = require('../services/CategoryService');
+  const storyService = require('../services/StoryService');
+  const adminService = require('../services/AdminService');
+  const { User, Category, Post, Story, StoryView } = require('../models');
+
+  async function withStubs(stubs, fn) {
+    const originals = stubs.map(([model, key]) => [model, key, model[key]]);
+    stubs.forEach(([model, key, impl]) => {
+      model[key] = impl;
+    });
+    try {
+      await fn();
+    } finally {
+      originals.forEach(([model, key, original]) => {
+        model[key] = original;
+      });
+    }
+  }
+
+  it('should normalize hashtags safely in PostService.normalizeHashtag', () => {
+    assert.equal(postService.normalizeHashtag('#sunset'), 'sunset');
+    assert.equal(postService.normalizeHashtag('###Street_Photo2026!'), 'Street_Photo2026');
+    assert.equal(postService.normalizeHashtag('   '), '');
+  });
+
+  it('should validate ProfileService.changePassword rules and update hash when valid', async () => {
+    await assert.rejects(
+      () => profileService.changePassword({ id: 1 }, { currentPassword: '', newPassword: '123456' }),
+      (err) => err.statusCode === 400
+    );
+
+    await assert.rejects(
+      () => profileService.changePassword({ id: 1 }, { currentPassword: '123', newPassword: '123' }),
+      (err) => err.statusCode === 400 && err.message.includes('6 characters')
+    );
+
+    const oldHash = await bcrypt.hash('oldpass123', 4);
+    let savedPassword = null;
+
+    await withStubs(
+      [
+        [
+          User,
+          'findByPk',
+          async () => ({
+            id: 5,
+            password: oldHash,
+            update: async ({ password }) => {
+              savedPassword = password;
+            },
+          }),
+        ],
+      ],
+      async () => {
+        await assert.rejects(
+          () =>
+            profileService.changePassword(
+              { id: 5 },
+              { currentPassword: 'wrongpassword', newPassword: 'newpassword123' }
+            ),
+          (err) => err.statusCode === 400 && err.message === 'Current password is incorrect'
+        );
+
+        const res = await profileService.changePassword(
+          { id: 5 },
+          { currentPassword: 'oldpass123', newPassword: 'newpassword123' }
+        );
+        assert.equal(res.updated, true);
+        assert.ok(savedPassword && (await bcrypt.compare('newpassword123', savedPassword)));
+      }
+    );
+  });
+
+  it('should block deleting Category with existing posts (409) and delete when empty', async () => {
+    let destroyed = false;
+    await withStubs(
+      [
+        [
+          Category,
+          'findByPk',
+          async () => ({
+            id: 3,
+            name: 'Travel',
+            destroy: async () => {
+              destroyed = true;
+            },
+          }),
+        ],
+        [Post, 'count', async () => 4],
+      ],
+      async () => {
+        await assert.rejects(
+          () => categoryService.delete(3),
+          (err) => err.statusCode === 409
+        );
+        assert.equal(destroyed, false);
+      }
+    );
+
+    await withStubs(
+      [
+        [
+          Category,
+          'findByPk',
+          async () => ({
+            id: 3,
+            name: 'Unused',
+            destroy: async () => {
+              destroyed = true;
+            },
+          }),
+        ],
+        [Post, 'count', async () => 0],
+      ],
+      async () => {
+        const ok = await categoryService.delete(3);
+        assert.equal(ok, true);
+        assert.equal(destroyed, true);
+      }
+    );
+  });
+
+  it('should group active 24h stories, prioritize own & unviewed, and enforce ownership on delete', async () => {
+    const now = Date.now();
+    const future = new Date(now + 3600_000).toISOString();
+
+    await withStubs(
+      [
+        [
+          Story,
+          'findAll',
+          async () => [
+            {
+              id: 10,
+              userId: 2,
+              imageUrl: '/files/s1.jpg',
+              createdAt: new Date(now - 2000).toISOString(),
+              expiresAt: future,
+              User: { id: 2, username: 'dina', Profile: null },
+              StoryViews: [{ viewerId: 1 }],
+            },
+            {
+              id: 11,
+              userId: 3,
+              imageUrl: '/files/s2.jpg',
+              createdAt: new Date(now - 1000).toISOString(),
+              expiresAt: future,
+              User: { id: 3, username: 'alex', Profile: null },
+              StoryViews: [],
+            },
+            {
+              id: 12,
+              userId: 1,
+              imageUrl: '/files/s3.jpg',
+              createdAt: new Date(now - 3000).toISOString(),
+              expiresAt: future,
+              User: { id: 1, username: 'dino', Profile: null },
+              StoryViews: [],
+            },
+          ],
+        ],
+      ],
+      async () => {
+        const groups = await storyService.getActiveStoriesFeed({ id: 1 });
+        assert.equal(groups.length, 3);
+        // Own story group comes first, then unviewed (alex), then already-viewed (dina)
+        assert.equal(groups[0].user.id, 1);
+        assert.equal(groups[1].user.id, 3);
+        assert.equal(groups[1].hasUnviewed, true);
+        assert.equal(groups[2].user.id, 2);
+        assert.equal(groups[2].hasUnviewed, false);
+      }
+    );
+
+    // Expired story cannot be marked viewed
+    await withStubs(
+      [
+        [
+          Story,
+          'findByPk',
+          async () => ({ id: 99, userId: 2, expiresAt: new Date(now - 60_000).toISOString() }),
+        ],
+        [StoryView, 'findOrCreate', async () => [{}]],
+      ],
+      async () => {
+        await assert.rejects(
+          () => storyService.markViewed({ id: 1 }, 99),
+          (err) => err.statusCode === 404
+        );
+      }
+    );
+
+    // Non-owner member cannot delete another user's story, while admin can
+    let deletedCount = 0;
+    await withStubs(
+      [
+        [
+          Story,
+          'findByPk',
+          async () => ({
+            id: 55,
+            userId: 2,
+            destroy: async () => {
+              deletedCount += 1;
+            },
+          }),
+        ],
+      ],
+      async () => {
+        await assert.rejects(
+          () => storyService.deleteStory({ id: 9, role: 'user' }, 55),
+          (err) => err.statusCode === 403
+        );
+        const adminDeleted = await storyService.deleteStory({ id: 1, role: 'admin' }, 55);
+        assert.equal(adminDeleted, true);
+        assert.equal(deletedCount, 1);
+      }
+    );
+  });
+
+  it('should enforce self-protection guards in AdminService role update & user deletion', async () => {
+    await assert.rejects(
+      () => adminService.updateUserRole({ id: 1, role: 'admin' }, 1, 'invalid-role'),
+      (err) => err.statusCode === 400
+    );
+
+    await assert.rejects(
+      () => adminService.deleteUser({ id: 1, role: 'admin' }, 1),
+      (err) => err.statusCode === 400 && err.message === 'You cannot delete your own account'
+    );
+
+    await withStubs(
+      [[User, 'findByPk', async () => ({ id: 1, role: 'admin', update: async () => {} })]],
+      async () => {
+        await assert.rejects(
+          () => adminService.updateUserRole({ id: 1, role: 'admin' }, 1, 'user'),
+          (err) => err.statusCode === 400 && err.message === 'You cannot revoke your own admin role'
+        );
+      }
+    );
   });
 });

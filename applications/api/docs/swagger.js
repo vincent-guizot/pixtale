@@ -216,17 +216,106 @@ const swaggerSpec = {
           },
         },
       },
+      Story: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          userId: { type: "integer", example: 2 },
+          imageUrl: { type: "string", example: "/files/1792823677644-352718132.jpeg" },
+          createdAt: { type: "string", format: "date-time" },
+          expiresAt: { type: "string", format: "date-time" },
+          isViewed: { type: "boolean", example: false },
+          viewsCount: { type: "integer", example: 3 },
+          isActive: { type: "boolean", example: true },
+        },
+      },
+      StoryGroup: {
+        type: "object",
+        properties: {
+          user: {
+            type: "object",
+            properties: {
+              id: { type: "integer", example: 2 },
+              username: { type: "string", example: "jane" },
+              Profile: { $ref: "#/components/schemas/Profile", nullable: true },
+            },
+          },
+          hasUnviewed: { type: "boolean", example: true },
+          latestAt: { type: "string", format: "date-time" },
+          stories: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Story" },
+          },
+        },
+      },
+      UserSummary: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 2 },
+          username: { type: "string", example: "jane" },
+          role: { type: "string", example: "user" },
+          createdAt: { type: "string", format: "date-time" },
+          isFollowing: { type: "boolean", example: false },
+          postsCount: { type: "integer", example: 4 },
+          followersCount: { type: "integer", example: 12 },
+          followingCount: { type: "integer", example: 9 },
+          Profile: { $ref: "#/components/schemas/Profile", nullable: true },
+        },
+      },
+      UploadResult: {
+        type: "object",
+        properties: {
+          fileUrl: { type: "string", example: "/files/1792823677644-352718132.jpeg" },
+          provider: { type: "string", enum: ["local", "cloudinary"], example: "local" },
+          filename: { type: "string", example: "1792823677644-352718132.jpeg" },
+          mimetype: { type: "string", example: "image/jpeg" },
+          size: { type: "integer", example: 204800 },
+        },
+      },
+      AdminOverview: {
+        type: "object",
+        properties: {
+          kpis: {
+            type: "object",
+            properties: {
+              totalUsers: { type: "integer", example: 8 },
+              adminUsersCount: { type: "integer", example: 4 },
+              memberUsersCount: { type: "integer", example: 4 },
+              totalPosts: { type: "integer", example: 12 },
+              activeStoriesCount: { type: "integer", example: 5 },
+              totalStoriesCount: { type: "integer", example: 7 },
+              totalComments: { type: "integer", example: 18 },
+              totalLikes: { type: "integer", example: 35 },
+              totalBookmarks: { type: "integer", example: 9 },
+              totalCategories: { type: "integer", example: 4 },
+            },
+          },
+          recentPosts: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Post" },
+          },
+          recentUsers: {
+            type: "array",
+            items: { $ref: "#/components/schemas/User" },
+          },
+        },
+      },
     },
   },
   tags: [
+    { name: "Observability", description: "Health, version, metadata publik, monitoring, & log aktivitas" },
     { name: "Auth", description: "Register & Login" },
-    { name: "Posts", description: "CRUD post" },
-    { name: "Categories", description: "Kategori post" },
+    { name: "Posts", description: "CRUD post, filter kategori, pencarian, hashtag, & feed following" },
+    { name: "Stories", description: "Stories 24 jam (gambar, status dilihat, & auto-expire)" },
+    { name: "Categories", description: "Kategori post (CRUD Admin)" },
     { name: "Comments", description: "Comment pada post" },
     { name: "Likes", description: "Like / unlike post" },
-    { name: "Profile", description: "Profile milik user yang login" },
-    { name: "Notifications", description: "Notifikasi like & comment" },
     { name: "Bookmarks", description: "Simpan / batal simpan post (Saved Posts)" },
+    { name: "Users", description: "Pencarian user, profil publik, follow/unfollow, & saran akun" },
+    { name: "Profile", description: "Profil pribadi & ganti password user login" },
+    { name: "Notifications", description: "Notifikasi like & comment" },
+    { name: "Upload", description: "Upload gambar (lokal / Cloudinary opsional)" },
+    { name: "Admin CMS", description: "Endpoint manajemen & moderasi khusus role admin" },
   ],
   paths: {
     "/health": {
@@ -427,9 +516,17 @@ const swaggerSpec = {
     "/posts": {
       get: {
         tags: ["Posts"],
-        summary: "Ambil semua post",
-        description:
-          "Public endpoint, tidak butuh token. Diurutkan dari post terbaru. likesCount ikut disertakan, tapi Comments/likedBy TIDAK (hanya ada di detail).",
+        summary: "Ambil daftar post (mendukung filter kategori, search, hashtag, feed following, & paginasi)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "categoryId", in: "query", schema: { type: "integer" }, description: "Filter berdasarkan ID kategori" },
+          { name: "userId", in: "query", schema: { type: "integer" }, description: "Filter berdasarkan ID penulis" },
+          { name: "search", in: "query", schema: { type: "string" }, description: "Pencarian teks pada caption" },
+          { name: "tag", in: "query", schema: { type: "string" }, description: "Filter berdasarkan hashtag tanpa/dengan # (mis. bali)" },
+          { name: "feed", in: "query", schema: { type: "string", enum: ["following"] }, description: "Set 'following' untuk hanya menampilkan post akun yang diikuti" },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
         responses: {
           200: {
             description: "Daftar post",
@@ -452,6 +549,7 @@ const swaggerSpec = {
               },
             },
           },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
       post: {
@@ -527,6 +625,7 @@ const swaggerSpec = {
       get: {
         tags: ["Posts"],
         summary: "Ambil detail post (beserta Comments & likedBy)",
+        security: [{ bearerAuth: [] }],
         description:
           "Berbeda dengan list, response detail ini menyertakan array Comments lengkap dan array likedBy (daftar user yang like post ini).",
         parameters: [
@@ -692,7 +791,7 @@ const swaggerSpec = {
       get: {
         tags: ["Categories"],
         summary: "Ambil semua kategori",
-        description: "Public endpoint, tidak butuh token.",
+        security: [{ bearerAuth: [] }],
         responses: {
           200: {
             description: "Daftar kategori",
@@ -1313,6 +1412,656 @@ const swaggerSpec = {
               },
             },
           },
+        },
+      },
+    },
+
+    // ===================== CATEGORIES UPDATE & DELETE =====================
+    "/categories/{id}": {
+      put: {
+        tags: ["Categories"],
+        summary: "Perbarui kategori (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  name: { type: "string", example: "Photography" },
+                  description: { type: "string", example: "Koleksi fotografi visual" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "Kategori diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { $ref: "#/components/schemas/Category" } } },
+                  ],
+                },
+              },
+            },
+          },
+          400: { description: "Validasi gagal", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "Kategori tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+      delete: {
+        tags: ["Categories"],
+        summary: "Hapus kategori kosong (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: { description: "Kategori dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "Kategori tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          409: { description: "Kategori masih memiliki post", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+
+    // ===================== PROFILE PASSWORD & UPLOAD =====================
+    "/profile/password": {
+      put: {
+        tags: ["Profile"],
+        summary: "Ganti password akun yang sedang login",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["currentPassword", "newPassword"],
+                properties: {
+                  currentPassword: { type: "string", example: "123" },
+                  newPassword: { type: "string", minLength: 6, example: "newSecret123" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "Password berhasil diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "object", properties: { updated: { type: "boolean", example: true } } } } },
+                  ],
+                },
+              },
+            },
+          },
+          400: { description: "Password lama salah atau password baru < 6 karakter", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/upload": {
+      post: {
+        tags: ["Upload"],
+        summary: "Upload file gambar (lokal /files atau Cloudinary opsional)",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["image"],
+                properties: {
+                  image: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: "File berhasil diunggah",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { $ref: "#/components/schemas/UploadResult" } } },
+                  ],
+                },
+              },
+            },
+          },
+          400: { description: "File tidak valid / melebihi 5MB", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+
+    // ===================== USERS & FOLLOW =====================
+    "/users": {
+      get: {
+        tags: ["Users"],
+        summary: "Cari user berdasarkan username atau fullName",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          200: {
+            description: "Daftar user hasil pencarian",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/UserSummary" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/users/suggestions": {
+      get: {
+        tags: ["Users"],
+        summary: "Rekomendasi akun untuk diikuti",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "limit", in: "query", schema: { type: "integer", default: 5 } }],
+        responses: {
+          200: {
+            description: "Daftar rekomendasi user",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/UserSummary" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/users/{id}/follow": {
+      post: {
+        tags: ["Users"],
+        summary: "Toggle follow / unfollow user",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: {
+            description: "Status follow diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "object", properties: { isFollowing: { type: "boolean" } } } } },
+                  ],
+                },
+              },
+            },
+          },
+          400: { description: "ID tidak valid / follow diri sendiri", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "User tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/users/{id}/followers": {
+      get: {
+        tags: ["Users"],
+        summary: "Daftar followers suatu user",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: {
+            description: "Daftar followers",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/UserSummary" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/users/{id}/following": {
+      get: {
+        tags: ["Users"],
+        summary: "Daftar akun yang diikuti suatu user",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: {
+            description: "Daftar following",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/UserSummary" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/users/{username}": {
+      get: {
+        tags: ["Users"],
+        summary: "Profil publik user berdasarkan username",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "username", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          200: {
+            description: "Profil user",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { $ref: "#/components/schemas/UserSummary" } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "User tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+
+    // ===================== STORIES 24H =====================
+    "/stories": {
+      get: {
+        tags: ["Stories"],
+        summary: "Ambil daftar story aktif (< 24 jam) dikelompokkan per kreator",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: "Daftar grup story aktif",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/StoryGroup" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+      post: {
+        tags: ["Stories"],
+        summary: "Buat story gambar baru (kedaluwarsa otomatis 24 jam)",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  image: { type: "string", format: "binary" },
+                  imageUrl: { type: "string" },
+                },
+              },
+            },
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["imageUrl"],
+                properties: {
+                  imageUrl: { type: "string", example: "https://picsum.photos/seed/story/720/1280" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: "Story berhasil dibuat",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { $ref: "#/components/schemas/Story" } } },
+                  ],
+                },
+              },
+            },
+          },
+          400: { description: "Gambar story wajib diisi", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/stories/{id}/view": {
+      post: {
+        tags: ["Stories"],
+        summary: "Tandai story telah dilihat oleh user login",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: {
+            description: "Story ditandai dilihat",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "object",
+                          properties: {
+                            storyId: { type: "integer" },
+                            isViewed: { type: "boolean", example: true },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "Story tidak ditemukan atau sudah kedaluwarsa", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/stories/{id}": {
+      delete: {
+        tags: ["Stories"],
+        summary: "Hapus story (pemilik atau admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: { description: "Story dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Bukan pemilik / bukan admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "Story tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+
+    // ===================== ADMIN CMS =====================
+    "/admin/overview": {
+      get: {
+        tags: ["Admin CMS"],
+        summary: "KPI overview & aktivitas konten terbaru (Admin only)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: "Overview berhasil diambil",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { $ref: "#/components/schemas/AdminOverview" } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/users": {
+      get: {
+        tags: ["Admin CMS"],
+        summary: "Daftar seluruh akun pengguna dengan filter & paginasi (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "role", in: "query", schema: { type: "string", enum: ["admin", "user"] } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          200: {
+            description: "Daftar user",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/User" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/users/{id}/role": {
+      patch: {
+        tags: ["Admin CMS"],
+        summary: "Ubah role pengguna antara admin dan user (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["role"],
+                properties: {
+                  role: { type: "string", enum: ["admin", "user"], example: "admin" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "Role user diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { $ref: "#/components/schemas/User" } } },
+                  ],
+                },
+              },
+            },
+          },
+          400: { description: "Role tidak valid / mencabut admin diri sendiri", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "User tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/users/{id}": {
+      delete: {
+        tags: ["Admin CMS"],
+        summary: "Hapus akun pengguna (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: { description: "User dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } } },
+          400: { description: "Tidak dapat menghapus akun sendiri", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "User tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/posts": {
+      get: {
+        tags: ["Admin CMS"],
+        summary: "Daftar seluruh post untuk moderasi (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "categoryId", in: "query", schema: { type: "integer" } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          200: {
+            description: "Daftar post",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Post" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/posts/{id}": {
+      delete: {
+        tags: ["Admin CMS"],
+        summary: "Moderasi hapus post (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: { description: "Post dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "Post tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/stories": {
+      get: {
+        tags: ["Admin CMS"],
+        summary: "Daftar seluruh story aktif & kedaluwarsa untuk moderasi (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "status", in: "query", schema: { type: "string", enum: ["all", "active", "expired"], default: "all" } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          200: {
+            description: "Daftar story",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Story" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/stories/{id}": {
+      delete: {
+        tags: ["Admin CMS"],
+        summary: "Moderasi hapus story (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: { description: "Story dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "Story tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/comments": {
+      get: {
+        tags: ["Admin CMS"],
+        summary: "Daftar seluruh komentar untuk moderasi (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          200: {
+            description: "Daftar komentar",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/SuccessResponse" },
+                    { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Comment" } } } },
+                  ],
+                },
+              },
+            },
+          },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+    "/admin/comments/{id}": {
+      delete: {
+        tags: ["Admin CMS"],
+        summary: "Moderasi hapus komentar (Admin only)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: { description: "Komentar dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessResponse" } } } },
+          401: { description: "Token tidak valid", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          403: { description: "Khusus admin", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          404: { description: "Komentar tidak ditemukan", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
     },
