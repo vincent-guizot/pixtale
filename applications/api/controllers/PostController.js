@@ -2,6 +2,22 @@ const postService = require('../services/PostService');
 const ApiResponse = require('../utils/ApiResponse');
 const { resolveUploadedMedia } = require('../utils/mediaStorage');
 
+function parseBodyMediaUrls(raw) {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  if (Array.isArray(raw)) return raw;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return Array.isArray(parsed) ? parsed : [trimmed];
+    } catch {
+      return [trimmed];
+    }
+  }
+  return [trimmed];
+}
+
 class PostController {
   getAll = async (req, res, next) => {
     try {
@@ -46,10 +62,28 @@ class PostController {
   create = async (req, res, next) => {
     try {
       let { caption, imageUrl, categoryId } = req.body;
+      let mediaUrls = parseBodyMediaUrls(req.body.mediaUrls);
 
-      if (req.file) {
-        const uploaded = await resolveUploadedMedia(req.file, { folder: 'pixtale/posts' });
-        imageUrl = uploaded.url;
+      const files = Array.isArray(req.files) && req.files.length > 0
+        ? req.files
+        : req.file
+          ? [req.file]
+          : [];
+
+      if (files.length > 0) {
+        if (files.length > postService.MAX_POST_MEDIA) {
+          return ApiResponse.error(res, {
+            message: 'Validation error',
+            details: `Maximum ${postService.MAX_POST_MEDIA} photos allowed per post`,
+            statusCode: 400,
+          });
+        }
+        const uploadedList = await Promise.all(
+          files.map((file) => resolveUploadedMedia(file, { folder: 'pixtale/posts' }))
+        );
+        const uploadedUrls = uploadedList.map((u) => u.url);
+        mediaUrls = [...(mediaUrls || []), ...uploadedUrls];
+        imageUrl = mediaUrls[0];
       }
 
       if (!categoryId) {
@@ -60,7 +94,12 @@ class PostController {
         });
       }
 
-      const post = await postService.create(req.user, { caption, imageUrl, categoryId: Number(categoryId) });
+      const post = await postService.create(req.user, {
+        caption,
+        imageUrl,
+        mediaUrls,
+        categoryId: Number(categoryId),
+      });
       return ApiResponse.success(res, {
         message: 'Post created successfully',
         data: post,
@@ -74,15 +113,34 @@ class PostController {
   update = async (req, res, next) => {
     try {
       let { caption, imageUrl, categoryId } = req.body;
+      let mediaUrls = parseBodyMediaUrls(req.body.mediaUrls);
 
-      if (req.file) {
-        const uploaded = await resolveUploadedMedia(req.file, { folder: 'pixtale/posts' });
-        imageUrl = uploaded.url;
+      const files = Array.isArray(req.files) && req.files.length > 0
+        ? req.files
+        : req.file
+          ? [req.file]
+          : [];
+
+      if (files.length > 0) {
+        if (files.length > postService.MAX_POST_MEDIA) {
+          return ApiResponse.error(res, {
+            message: 'Validation error',
+            details: `Maximum ${postService.MAX_POST_MEDIA} photos allowed per post`,
+            statusCode: 400,
+          });
+        }
+        const uploadedList = await Promise.all(
+          files.map((file) => resolveUploadedMedia(file, { folder: 'pixtale/posts' }))
+        );
+        const uploadedUrls = uploadedList.map((u) => u.url);
+        mediaUrls = [...(mediaUrls || []), ...uploadedUrls];
+        imageUrl = mediaUrls[0];
       }
 
       const post = await postService.update(req.params.id, req.user, {
         caption,
         imageUrl,
+        mediaUrls,
         categoryId: categoryId ? Number(categoryId) : undefined,
       });
 

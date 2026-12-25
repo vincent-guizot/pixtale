@@ -1,13 +1,16 @@
 const { Op } = require('sequelize');
 const db = require('../models');
-const { Post, User, Profile, Category, Comment } = db;
+const { Post, PostMedia, User, Profile, Category, Comment, sequelize } = db;
 const AppError = require('../utils/AppError');
 const { MAX_LIMIT } = require('../constants');
+const notificationService = require('./NotificationService');
 const {
   likesCountAttribute,
   getIsLikedAttribute,
   getIsBookmarkedAttribute,
 } = require('../utils/postAttributes');
+
+const MAX_POST_MEDIA = 5;
 
 function normalizeHashtag(rawTag) {
   return String(rawTag || '')
@@ -16,7 +19,56 @@ function normalizeHashtag(rawTag) {
     .replace(/[^a-zA-Z0-9_]/g, '');
 }
 
+function normalizeMediaUrls(rawMediaUrls, fallbackImageUrl) {
+  let list = [];
+  if (Array.isArray(rawMediaUrls)) {
+    list = rawMediaUrls;
+  } else if (typeof rawMediaUrls === 'string' && rawMediaUrls.trim()) {
+    const trimmed = rawMediaUrls.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {
+        list = [trimmed];
+      }
+    } else {
+      list = [trimmed];
+    }
+  }
+
+  const cleaned = list
+    .map((item) => (typeof item === 'string' ? item.trim() : String(item?.imageUrl || '').trim()))
+    .filter(Boolean);
+
+  if (cleaned.length === 0 && fallbackImageUrl && String(fallbackImageUrl).trim()) {
+    cleaned.push(String(fallbackImageUrl).trim());
+  }
+
+  if (cleaned.length > MAX_POST_MEDIA) {
+    throw new AppError(`Maximum ${MAX_POST_MEDIA} photos allowed per post`, 400);
+  }
+
+  return cleaned;
+}
+
 class PostService {
+  _mediaInclude() {
+    if (!PostMedia) return [];
+    return [
+      {
+        model: PostMedia,
+        as: 'media',
+        attributes: ['id', 'imageUrl', 'sortOrder'],
+        separate: true,
+        order: [
+          ['sortOrder', 'ASC'],
+          ['id', 'ASC'],
+        ],
+      },
+    ];
+  }
+
   async findAll({ categoryId, userId, search, tag, page, limit, currentUserId, feed } = {}) {
     const where = {};
     if (categoryId) {
@@ -72,6 +124,7 @@ class PostService {
         include: [{ model: Profile, attributes: ['id', 'fullName', 'avatarUrl'] }],
       },
       { model: Category, attributes: ['id', 'name'] },
+      ...this._mediaInclude(),
     ];
 
     const order = [['createdAt', 'DESC']];
@@ -131,8 +184,14 @@ class PostService {
           include: [{ model: Profile, attributes: ['id', 'fullName', 'avatarUrl'] }],
         },
         { model: Category, attributes: ['id', 'name'] },
+        ...this._mediaInclude(),
         {
           model: Comment,
+          separate: true,
+          order: [
+            ['createdAt', 'ASC'],
+            ['id', 'ASC'],
+          ],
           include: [
             {
               model: User,
@@ -152,17 +211,54 @@ class PostService {
     return post;
   }
 
-  async create(currentUser, { caption, imageUrl, categoryId }) {
+  async create(currentUser, { caption, imageUrl, mediaUrls, categoryId }) {
     const category = await Category.findByPk(categoryId);
     if (!category) {
       throw new AppError('Category not found', 404, 'categoryId does not exist');
     }
 
-    return Post.create({
-      caption,
-      imageUrl,
-      categoryId,
-      userId: currentUser.id,
+    const resolvedMedia = normalizeMediaUrls(mediaUrls, imageUrl);
+    const coverImageUrl = resolvedMedia[0] || null;
+
+    const created = await sequelize.transaction(async (t) => {
+      const post = await Post.create(
+        {
+          caption,
+          imageUrl: coverImageUrl,
+          categoryId,
+          userId: currentUser.id,
+        },
+        { transaction: t }
+      );
+
+      if (PostMedia && resolvedMedia.length > 0) {
+        await PostMedia.bulkCreate(
+          resolvedMedia.map((url, idx) => ({
+            postId: post.id,
+            imageUrl: url,
+            sortOrder: idx,
+          })),
+          { transaction: t }
+        );
+      }
+
+      return post;
+    });
+
+    if (caption) {
+      await notificationService.notifyMentions({
+        text: caption,
+        actor: currentUser,
+        post: created,
+        context: 'postingan',
+      });
+    }
+
+    return Post.findByPk(created.id, {
+      include: [
+        { model: Category, attributes: ['id', 'name'] },
+        ...this._mediaInclude(),
+      ],
     });
   }
 
@@ -170,14 +266,43 @@ class PostService {
     const post = await this._getOwnedPost(postId, currentUser, {
       allowAdmin: false,
     });
-    await post.update({
-      ...(payload.caption !== undefined && { caption: payload.caption }),
-      ...(payload.imageUrl !== undefined && { imageUrl: payload.imageUrl }),
-      ...(payload.categoryId !== undefined && {
-        categoryId: payload.categoryId,
-      }),
+
+    const hasMediaUpdate = payload.mediaUrls !== undefined || payload.imageUrl !== undefined;
+    const resolvedMedia = hasMediaUpdate
+      ? normalizeMediaUrls(payload.mediaUrls, payload.imageUrl)
+      : null;
+
+    await sequelize.transaction(async (t) => {
+      await post.update(
+        {
+          ...(payload.caption !== undefined && { caption: payload.caption }),
+          ...(resolvedMedia !== null && { imageUrl: resolvedMedia[0] || post.imageUrl }),
+          ...(payload.categoryId !== undefined && {
+            categoryId: payload.categoryId,
+          }),
+        },
+        { transaction: t }
+      );
+
+      if (PostMedia && resolvedMedia !== null && resolvedMedia.length > 0) {
+        await PostMedia.destroy({ where: { postId: post.id }, transaction: t });
+        await PostMedia.bulkCreate(
+          resolvedMedia.map((url, idx) => ({
+            postId: post.id,
+            imageUrl: url,
+            sortOrder: idx,
+          })),
+          { transaction: t }
+        );
+      }
     });
-    return post;
+
+    return Post.findByPk(post.id, {
+      include: [
+        { model: Category, attributes: ['id', 'name'] },
+        ...this._mediaInclude(),
+      ],
+    });
   }
 
   async delete(postId, currentUser) {
@@ -215,3 +340,5 @@ class PostService {
 
 module.exports = new PostService();
 module.exports.normalizeHashtag = normalizeHashtag;
+module.exports.normalizeMediaUrls = normalizeMediaUrls;
+module.exports.MAX_POST_MEDIA = MAX_POST_MEDIA;
