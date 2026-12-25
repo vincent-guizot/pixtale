@@ -22,6 +22,18 @@ module.exports = (sequelize, DataTypes) => {
       if (models.StoryView) {
         User.hasMany(models.StoryView, { foreignKey: 'viewerId', onDelete: 'CASCADE' });
       }
+      if (models.Report) {
+        User.hasMany(models.Report, {
+          as: 'submittedReports',
+          foreignKey: 'reporterId',
+          onDelete: 'CASCADE',
+        });
+        User.hasMany(models.Report, {
+          as: 'resolvedReports',
+          foreignKey: 'resolvedBy',
+          onDelete: 'SET NULL',
+        });
+      }
       // Notifikasi yang DITERIMA user ini (mis. post-nya di-like/comment orang lain)
       User.hasMany(models.Notification, {
         as: 'notifications',
@@ -94,6 +106,19 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING(20),
         allowNull: false,
         defaultValue: 'user',
+      },
+      isSuspended: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      suspendedUntil: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      suspensionReason: {
+        type: DataTypes.TEXT,
+        allowNull: true,
       },
     },
     {
