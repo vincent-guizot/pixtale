@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ImagePlus, Users, Compass, UserPlus } from 'lucide-react';
-import { usePosts } from '@/hooks/usePosts';
+import { ImagePlus, Users, Compass, UserPlus, Loader2 } from 'lucide-react';
+import { useInfinitePosts } from '@/hooks/usePosts';
 import { useSuggestions, useToggleFollow } from '@/hooks/useFollow';
 import { PostCard } from '@/components/posts/PostCard';
+import { StoriesBar } from '@/components/stories/StoriesBar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -15,15 +16,46 @@ import { getInitials, cn, getImageUrl } from '@/lib/utils';
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('for-you'); // 'for-you' | 'following'
   const user = useAuthStore((state) => state.user);
+  const loadMoreRef = useRef(null);
 
-  const postsParams = activeTab === 'following' ? { feed: 'following' } : undefined;
-  const { data: posts, isLoading } = usePosts(postsParams);
+  const postsParams = activeTab === 'following' ? { feed: 'following', limit: 6 } : { limit: 6 };
+  const {
+    data,
+    isLoading,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfinitePosts(postsParams);
+
+  const posts = useMemo(
+    () => (data?.pages ? data.pages.flatMap((p) => p.posts ?? []) : []),
+    [data]
+  );
 
   const { data: suggestions = [] } = useSuggestions(5);
   const toggleFollowMutation = useToggleFollow();
 
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: '200px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
   return (
     <div className="w-full">
+      {/* Stories 24 Jam */}
+      <StoriesBar />
+
       {/* Mobile Tab Switcher: For You vs Following */}
       <div className="mb-3 flex border-b border-gray-100">
         <button
@@ -89,15 +121,15 @@ export default function HomePage() {
       )}
 
       {/* Empty State: Tab For You */}
-      {!isLoading && activeTab === 'for-you' && posts?.length === 0 && (
+      {!isLoading && activeTab === 'for-you' && posts.length === 0 && (
         <div className="rounded-2xl border border-dashed border-gray-200 py-12 px-4 text-center text-gray-400 text-sm">
           <p className="mb-2 text-2xl">📸</p>
           Belum ada post. Jadi yang pertama share momen kamu di PixTale!
         </div>
       )}
 
-      {/* Empty State: Tab Following dengan Rekomendasi Developer */}
-      {!isLoading && activeTab === 'following' && posts?.length === 0 && (
+      {/* Empty State: Tab Following dengan Rekomendasi Kreator */}
+      {!isLoading && activeTab === 'following' && posts.length === 0 && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-gray-100 bg-white p-5 text-center shadow-2xs">
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-orange-50 text-[var(--color-orange)] mb-2.5">
@@ -107,7 +139,7 @@ export default function HomePage() {
               Feed Following Masih Kosong
             </h3>
             <p className="mt-1 text-xs text-gray-400 leading-relaxed">
-              Ikuti kreator atau developer lain untuk melihat postingan terbaru mereka di sini!
+              Ikuti kreator atau teman lain untuk melihat postingan terbaru mereka di sini!
             </p>
             <div className="mt-4 flex justify-center gap-2">
               <Button
@@ -126,7 +158,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Saran Akun untuk Diikuti */}
           {suggestions.length > 0 && (
             <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-2xs">
               <h4 className="text-xs font-bold text-[var(--color-navy)] uppercase tracking-wide mb-3">
@@ -175,12 +206,36 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Render Posts */}
-      {!isLoading && posts && posts.length > 0 && (
+      {/* Render Posts + Infinite Scroll */}
+      {!isLoading && posts.length > 0 && (
         <div className="space-y-4">
           {posts.map((post) => (
             <PostCard key={post.id} post={post} />
           ))}
+
+          <div ref={loadMoreRef} className="py-2 text-center">
+            {hasNextPage ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+                className="text-xs h-8"
+              >
+                {isFetchingNextPage ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                    Memuat...
+                  </>
+                ) : (
+                  'Muat Lebih Banyak'
+                )}
+              </Button>
+            ) : (
+              <p className="text-[11px] text-gray-400">Semua postingan sudah ditampilkan ✨</p>
+            )}
+          </div>
         </div>
       )}
     </div>

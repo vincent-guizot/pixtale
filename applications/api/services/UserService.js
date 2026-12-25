@@ -1,7 +1,73 @@
+const { Op } = require('sequelize');
 const { User, Profile, Post, Follow } = require('../models');
 const AppError = require('../utils/AppError');
+const { DEFAULT_PAGE, DEFAULT_LIMIT, MAX_LIMIT } = require('../constants');
 
 class UserService {
+  async searchUsers({ search = '', currentUserId = null, page = DEFAULT_PAGE, limit = DEFAULT_LIMIT } = {}) {
+    const cleanQuery = String(search || '').trim();
+    const safePage = Math.max(1, parseInt(page, 10) || DEFAULT_PAGE);
+    const safeLimit = Math.min(MAX_LIMIT, Math.max(1, parseInt(limit, 10) || DEFAULT_LIMIT));
+    const offset = (safePage - 1) * safeLimit;
+
+    const where = cleanQuery
+      ? {
+          [Op.or]: [
+            { username: { [Op.iLike]: `%${cleanQuery}%` } },
+            { '$Profile.fullName$': { [Op.iLike]: `%${cleanQuery}%` } },
+          ],
+        }
+      : {};
+
+    const { count, rows } = await User.findAndCountAll({
+      where,
+      attributes: ['id', 'username', 'role', 'createdAt'],
+      include: [
+        {
+          model: Profile,
+          attributes: ['id', 'fullName', 'bio', 'avatarUrl'],
+          required: false,
+        },
+      ],
+      order: [['username', 'ASC']],
+      limit: safeLimit,
+      offset,
+      subQuery: false,
+      distinct: true,
+    });
+
+    let followingSet = new Set();
+    if (currentUserId && rows.length > 0) {
+      const cleanCurrentId = parseInt(currentUserId, 10);
+      const targetIds = rows.map((u) => u.id);
+      const follows = await Follow.findAll({
+        where: {
+          followerId: cleanCurrentId,
+          followingId: { [Op.in]: targetIds },
+        },
+        attributes: ['followingId'],
+      });
+      followingSet = new Set(follows.map((f) => Number(f.followingId)));
+    }
+
+    const users = rows.map((row) => {
+      const plain = typeof row.toJSON === 'function' ? row.toJSON() : row;
+      return {
+        ...plain,
+        isFollowing: followingSet.has(Number(plain.id)),
+      };
+    });
+
+    return {
+      users,
+      pagination: {
+        page: safePage,
+        limit: safeLimit,
+        total: count,
+      },
+    };
+  }
+
   async findByUsername(username, currentUserId = null) {
     if (!username || !username.trim()) {
       throw new AppError('Username is required', 400);
@@ -12,7 +78,7 @@ class UserService {
       where: {
         username: cleanUsername,
       },
-      attributes: ['id', 'username', 'createdAt'],
+      attributes: ['id', 'username', 'role', 'createdAt'],
       include: [
         {
           model: Profile,
@@ -58,12 +124,13 @@ class UserService {
     return {
       id: user.id,
       username: user.username,
+      role: user.role,
       createdAt: user.createdAt,
       Profile: user.Profile,
-      postsCount: postsCount,
-      followersCount: followersCount,
-      followingCount: followingCount,
-      isFollowing: isFollowing,
+      postsCount,
+      followersCount,
+      followingCount,
+      isFollowing,
     };
   }
 }

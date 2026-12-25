@@ -33,7 +33,10 @@ class AuthService {
   }
 
   async login({ email, password }) {
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findOne({
+      where: { email },
+      include: [{ model: Profile, attributes: ['id', 'fullName', 'bio', 'avatarUrl'] }],
+    });
     if (!user) {
       throw new AppError('Invalid email or password', 401);
     }

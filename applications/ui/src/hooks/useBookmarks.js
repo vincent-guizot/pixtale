@@ -25,6 +25,12 @@ export function setBookmarkFlag(data, postId, isBookmarked) {
     post && Number(post.id) === targetId ? { ...post, isBookmarked } : post;
 
   if (Array.isArray(data)) return data.map(patch);
+  if (Array.isArray(data.pages)) {
+    return {
+      ...data,
+      pages: data.pages.map((page) => setBookmarkFlag(page, postId, isBookmarked)),
+    };
+  }
   if (Array.isArray(data.posts)) return { ...data, posts: data.posts.map(patch) };
   if (Number(data.id) === targetId) return { ...data, isBookmarked };
   return data;

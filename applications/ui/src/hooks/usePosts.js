@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { postsApi } from '@/api/posts.api';
 import { getApiErrorMessage } from '@/api/axios';
@@ -14,11 +14,28 @@ export function usePosts(params, options = {}) {
   });
 }
 
+export function useInfinitePosts(params = {}, options = {}) {
+  const { limit = 6, ...filters } = params;
+  return useInfiniteQuery({
+    queryKey: ['posts', 'infinite', { limit, ...filters }],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      postsApi.getPaginated({
+        ...filters,
+        page: pageParam,
+        limit,
+      }),
+    getNextPageParam: (lastPage) =>
+      lastPage?.pagination?.hasNextPage ? lastPage.pagination.page + 1 : undefined,
+    ...options,
+  });
+}
+
 export function usePost(id) {
   return useQuery({
     queryKey: postKey(id ?? ''),
     queryFn: () => postsApi.getById(id),
-    enabled: id !== undefined && id !== '',
+    enabled: id !== undefined && id !== '' && id !== null,
   });
 }
 

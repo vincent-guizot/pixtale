@@ -4,82 +4,130 @@ module.exports = {
   async up(queryInterface, Sequelize) {
     const now = new Date();
 
-    const users = await queryInterface.sequelize.query(`SELECT id, username FROM "Users";`, {
+    const users = await queryInterface.sequelize.query('SELECT id, username FROM "Users";', {
       type: Sequelize.QueryTypes.SELECT,
     });
-    const categories = await queryInterface.sequelize.query(`SELECT id, name FROM "Categories";`, {
+    const categories = await queryInterface.sequelize.query('SELECT id, name FROM "Categories";', {
       type: Sequelize.QueryTypes.SELECT,
     });
 
-    const userId = (username) => users.find((u) => u.username === username).id;
-    const categoryId = (name) => categories.find((c) => c.name === name).id;
+    const userId = (username) => users.find((u) => u.username === username)?.id;
+    const categoryId = (name) => categories.find((c) => c.name === name)?.id || categories[0]?.id;
 
-    await queryInterface.bulkInsert('Posts', [
+    const existingPosts = await queryInterface.sequelize.query('SELECT caption FROM "Posts";', {
+      type: Sequelize.QueryTypes.SELECT,
+    });
+    const existingCaptions = new Set(existingPosts.map((p) => p.caption));
+
+    const demoPosts = [
       {
-        caption: 'Liburan ke Bali 🏝️',
-        imageUrl: 'https://picsum.photos/seed/bali/600',
+        caption: 'Liburan ke Bali bareng teman-teman 🏝️ #bali #sunset #travel',
+        imageUrl: 'https://picsum.photos/seed/pixtale-bali/800/800',
         userId: userId('jane'),
         categoryId: categoryId('Travel'),
-        createdAt: now,
-        updatedAt: now,
       },
       {
-        caption: 'Kopi pagi ini enak banget ☕',
-        imageUrl: 'https://picsum.photos/seed/coffee/600',
+        caption: 'Kopi pagi ini enak banget, siap produktif ☕ #coffee #morning #foodie',
+        imageUrl: 'https://picsum.photos/seed/pixtale-coffee/800/800',
         userId: userId('john'),
         categoryId: categoryId('Food'),
-        createdAt: now,
-        updatedAt: now,
       },
-    ]);
+      {
+        caption: 'Eksplorasi sudut kota sore hari 📸 #streetphotography #citylife #goldenhour',
+        imageUrl: 'https://picsum.photos/seed/pixtale-street/800/800',
+        userId: userId('dino') || userId('jane'),
+        categoryId: categoryId('Travel'),
+      },
+      {
+        caption: 'Setup meja kerja minimalis minggu ini 💻 #desksetup #tech #minimalism',
+        imageUrl: 'https://picsum.photos/seed/pixtale-desk/800/800',
+        userId: userId('dina') || userId('john'),
+        categoryId: categoryId('Tech'),
+      },
+      {
+        caption: 'Brunch akhir pekan yang segar dan sehat 🥑 #brunch #foodie #healthy',
+        imageUrl: 'https://picsum.photos/seed/pixtale-brunch/800/800',
+        userId: userId('vincent') || userId('admin'),
+        categoryId: categoryId('Food'),
+      },
+    ].filter((p) => p.userId && p.categoryId && !existingCaptions.has(p.caption));
 
-    const posts = await queryInterface.sequelize.query(`SELECT id, caption FROM "Posts";`, {
+    if (demoPosts.length > 0) {
+      await queryInterface.bulkInsert(
+        'Posts',
+        demoPosts.map((p, idx) => ({
+          ...p,
+          createdAt: new Date(now.getTime() - (demoPosts.length - idx) * 3600 * 1000),
+          updatedAt: now,
+        }))
+      );
+    }
+
+    const posts = await queryInterface.sequelize.query('SELECT id, caption, "userId" FROM "Posts" ORDER BY id ASC;', {
       type: Sequelize.QueryTypes.SELECT,
     });
-    const baliPostId = posts.find((p) => p.caption === 'Liburan ke Bali 🏝️').id;
+    const firstPost = posts[0];
+    if (!firstPost) return;
 
-    // Comment & like dari John ke post Jane -> otomatis memicu Notification (lihat services/NotificationService.js)
-    await queryInterface.bulkInsert('Comments', [
-      { message: 'Keren banget!', postId: baliPostId, userId: userId('john'), createdAt: now, updatedAt: now },
-    ]);
+    const existingComments = await queryInterface.sequelize.query(
+      'SELECT id FROM "Comments" WHERE "postId" = :postId LIMIT 1;',
+      { replacements: { postId: firstPost.id }, type: Sequelize.QueryTypes.SELECT }
+    );
 
-    await queryInterface.bulkInsert('Likes', [
-      { userId: userId('john'), postId: baliPostId, createdAt: now, updatedAt: now },
-      { userId: userId('admin'), postId: baliPostId, createdAt: now, updatedAt: now },
-    ]);
+    if (existingComments.length === 0 && userId('john') && userId('jane')) {
+      await queryInterface.bulkInsert('Comments', [
+        {
+          message: 'Keren banget view-nya! 🔥',
+          postId: firstPost.id,
+          userId: userId('john'),
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
 
-    await queryInterface.bulkInsert('Notifications', [
-      {
-        type: 'comment',
-        message: 'john mengomentari post kamu',
-        isRead: false,
-        recipientId: userId('jane'),
-        actorId: userId('john'),
-        postId: baliPostId,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        type: 'like',
-        message: 'john menyukai post kamu',
-        isRead: false,
-        recipientId: userId('jane'),
-        actorId: userId('john'),
-        postId: baliPostId,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        type: 'like',
-        message: 'admin menyukai post kamu',
-        isRead: false,
-        recipientId: userId('jane'),
-        actorId: userId('admin'),
-        postId: baliPostId,
-        createdAt: now,
-        updatedAt: now,
-      },
-    ]);
+      await queryInterface.bulkInsert(
+        'Likes',
+        [
+          { userId: userId('john'), postId: firstPost.id, createdAt: now, updatedAt: now },
+          ...(userId('dino') ? [{ userId: userId('dino'), postId: firstPost.id, createdAt: now, updatedAt: now }] : []),
+        ],
+        { ignoreDuplicates: true }
+      );
+
+      if (userId('dino') && userId('dina')) {
+        await queryInterface.bulkInsert(
+          'Follows',
+          [
+            { followerId: userId('dino'), followingId: userId('jane'), createdAt: now, updatedAt: now },
+            { followerId: userId('dino'), followingId: userId('dina'), createdAt: now, updatedAt: now },
+          ],
+          { ignoreDuplicates: true }
+        );
+      }
+
+      await queryInterface.bulkInsert('Notifications', [
+        {
+          type: 'comment',
+          message: 'john mengomentari post kamu',
+          isRead: false,
+          recipientId: firstPost.userId,
+          actorId: userId('john'),
+          postId: firstPost.id,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          type: 'like',
+          message: 'john menyukai post kamu',
+          isRead: false,
+          recipientId: firstPost.userId,
+          actorId: userId('john'),
+          postId: firstPost.id,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+    }
   },
 
   async down(queryInterface) {

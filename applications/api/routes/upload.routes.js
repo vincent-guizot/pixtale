@@ -3,11 +3,12 @@ const upload = require('../middlewares/upload');
 const authenticate = require('../middlewares/authenticate');
 const ApiResponse = require('../utils/ApiResponse');
 const AppError = require('../utils/AppError');
+const { resolveUploadedMedia } = require('../utils/mediaStorage');
 
 const router = Router();
 
 router.post('/', authenticate, (req, res, next) => {
-  upload.single('image')(req, res, (err) => {
+  upload.single('image')(req, res, async (err) => {
     if (err) {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return next(new AppError('File size exceeds the 5MB limit', 400));
@@ -23,17 +24,22 @@ router.post('/', authenticate, (req, res, next) => {
       });
     }
 
-    const fileUrl = `/files/${req.file.filename}`;
-    return ApiResponse.success(res, {
-      message: 'File uploaded successfully',
-      data: {
-        fileUrl,
-        filename: req.file.filename,
-        mimetype: req.file.mimetype,
-        size: req.file.size,
-      },
-      statusCode: 201,
-    });
+    try {
+      const uploaded = await resolveUploadedMedia(req.file, { folder: 'pixtale/uploads' });
+      return ApiResponse.success(res, {
+        message: 'File uploaded successfully',
+        data: {
+          fileUrl: uploaded.url,
+          provider: uploaded.provider,
+          filename: uploaded.filename,
+          mimetype: uploaded.mimetype,
+          size: uploaded.size,
+        },
+        statusCode: 201,
+      });
+    } catch (uploadErr) {
+      return next(uploadErr);
+    }
   });
 });
 

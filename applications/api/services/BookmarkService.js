@@ -62,7 +62,11 @@ class BookmarkService {
           required: true,
           attributes: { include: [likesCountAttribute, getIsLikedAttribute(currentUser.id)] },
           include: [
-            { model: User, attributes: ['id', 'username'] },
+            {
+              model: User,
+              attributes: ['id', 'username'],
+              include: [{ model: db.Profile, attributes: ['id', 'fullName', 'avatarUrl'] }],
+            },
             { model: Category, attributes: ['id', 'name'] },
           ],
         },

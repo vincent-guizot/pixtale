@@ -3,6 +3,30 @@ const followService = require('../services/FollowService');
 const ApiResponse = require('../utils/ApiResponse');
 
 class UserController {
+  search = async (req, res, next) => {
+    try {
+      const { search, page, limit } = req.query;
+      const currentUserId = req.user ? req.user.id : null;
+      const result = await userService.searchUsers({
+        search,
+        currentUserId,
+        page,
+        limit,
+      });
+      const p = result.pagination;
+
+      return ApiResponse.success(res, {
+        message: 'Users fetched successfully',
+        data: result.users,
+        meta: {
+          pagination: ApiResponse.buildPagination(p.page, p.limit, p.total),
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   getByUsername = async (req, res, next) => {
     try {
       const username = req.params.username;
