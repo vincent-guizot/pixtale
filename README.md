@@ -33,15 +33,15 @@ pixtale/
 │   └── ui/             # Frontend Web Client & Admin CMS (Next.js 16 + React 19 + Tailwind CSS v4)
 ├── documentations/
 │   ├── api/            # Referensi API (API_REFERENCE.md) & OpenAPI 3.0.3 (openapi.json)
-│   ├── architecture/   # Arsitektur sistem (ARCHITECTURE.md) & skema 13 tabel DB (DATABASE_SCHEMA.md)
+│   ├── architecture/   # Arsitektur sistem (ARCHITECTURE.md) & skema 11 tabel DB (DATABASE_SCHEMA.md)
 │   ├── assets/         # Aset desain (design-system.jpg)
 │   ├── guides/         # Setup & deployment (SETUP_AND_DEPLOYMENT.md) serta panduan Admin CMS (ADMIN_CMS_GUIDE.md)
-│   ├── product/        # Spesifikasi produk & cakupan MVP v1.0 / v1.5 (MVP.md)
+│   ├── product/        # Spesifikasi produk & cakupan MVP v1.0 (MVP.md)
 │   └── README.md       # Indeks dokumentasi lengkap
 └── docker-compose.yml  # Stack lokal (PostgreSQL :1000, API :3520, UI :5020)
 ```
 
-> Lihat [Indeks Dokumentasi (`documentations/README.md`)](./documentations/README.md) untuk panduan arsitektur, skema database, daftar 54 operasi API (46 paths), serta operasional Admin CMS.
+> Lihat [Indeks Dokumentasi (`documentations/README.md`)](./documentations/README.md) untuk panduan arsitektur, skema database, daftar 49 endpoint API, serta operasional Admin CMS.
 
 ---
 

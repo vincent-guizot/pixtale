@@ -108,6 +108,7 @@ Indeks: `Follows(followingId)` dan `Follows(followerId)`.
 | `id` | `SERIAL` | Primary Key |
 | `userId` | `INTEGER` | `NOT NULL`, FK → `Users.id` (`CASCADE`) |
 | `postId` | `INTEGER` | `NOT NULL`, FK → `Posts.id` (`CASCADE`) |
+| `parentId` | `INTEGER` | Nullable, FK → `Comments.id` (`CASCADE`) untuk reply 1-level |
 | `createdAt`, `updatedAt` | `TIMESTAMP` | Otomatis Sequelize |
 
 Constraint & indeks: `UNIQUE (userId, postId)` (`bookmarks_user_id_post_id_unique`) dan indeks `bookmarks_post_id_idx` pada `postId`.
