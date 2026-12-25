@@ -51,14 +51,14 @@ pixtale/
 │   │   ├── docs/               # Generator spesifikasi OpenAPI 3.0.3 (swagger.js)
 │   │   ├── files/              # Penyimpanan media lokal (disajikan di /files/*)
 │   │   ├── middlewares/        # requestId, authenticate, authorizeAdmin, upload, errorHandler
-│   │   ├── migrations/         # 11 berkas migrasi skema Sequelize CLI
-│   │   ├── models/             # 11 model relasional Sequelize
+│   │   ├── migrations/         # 14 berkas migrasi skema Sequelize CLI
+│   │   ├── models/             # 13 model relasional Sequelize
 │   │   ├── observability/      # Endpoint /health, /version, /public, /monitoring, /activities
 │   │   ├── routes/             # Definisi endpoint per domain
 │   │   ├── scripts/            # Utilitas createDb.js
-│   │   ├── seeders/            # 4 seeder data awal (user, kategori, post, story 24 jam)
+│   │   ├── seeders/            # 5 seeder data awal (user, kategori, post, story 24 jam, v1.5)
 │   │   ├── services/           # Logika bisnis utama & aturan kepemilikan
-│   │   ├── test/               # Suite pengujian Node native test runner (47 test)
+│   │   ├── test/               # Suite pengujian Node native test runner (53 test)
 │   │   └── utils/              # ApiResponse, AppError, JwtUtil, mediaStorage, postAttributes
 │   └── ui/                     # Web Client + Admin CMS (Next.js 16 App Router)
 │       └── src/
@@ -72,7 +72,7 @@ pixtale/
 │           ├── services/       # Konfigurasi Axios apiClient & normalisasi error 6-key
 │           ├── stores/         # Zustand store (authStore, postModalStore)
 │           ├── styles/         # Token gaya global
-│           ├── test/           # Suite pengujian Vitest + React Testing Library (34 test)
+│           ├── test/           # Suite pengujian Vitest + React Testing Library (37 test)
 │           └── views/          # View halaman Member (Home, Explore, Profile, PostDetail, Login, dll.)
 ├── documentations/             # Dokumentasi proyek & OpenAPI JSON
 └── docker-compose.yml          # Orkestrasi kontainer (db :1000, api :3520, ui :5020)
